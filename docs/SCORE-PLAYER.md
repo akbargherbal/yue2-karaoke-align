@@ -1,7 +1,8 @@
 # SCORE-PLAYER.md — the score and the karaoke line on one timeline
 
 Status: **optional inspection surface, 2026-11-21.** This is a viewer, not a new
-alignment path and not an accuracy claim.
+alignment path and not an accuracy claim. The desktop UI is due for a redesign;
+see [VIEWER-UI-PLAN.md](VIEWER-UI-PLAN.md).
 
 The A1 player (`<song>.player.html`) highlights words but has no musical
 context. The `score-lab` viewer (`akbargherbal/score-lab`, MIT) has the musical
