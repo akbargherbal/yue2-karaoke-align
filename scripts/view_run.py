@@ -314,29 +314,75 @@ def resolve_audio(take: Take, audio_dir: str | None, out_track: Path,
 # --- index -----------------------------------------------------------------
 
 INDEX = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>Score + karaoke viewers — {run}</title>
 <style>
- body{{margin:0;background:#14171c;color:#e8eaef;font:14px/1.5 system-ui,"Segoe UI",sans-serif}}
- header{{padding:16px 20px;border-bottom:1px solid #262c35;background:#1c2129}}
- h1{{margin:0;font-size:17px}}
- .sub{{color:#8b93a1;font-size:12.5px;margin-top:4px}}
- table{{border-collapse:collapse;width:100%}}
- th,td{{padding:8px 10px;border-bottom:1px solid #222831;text-align:left;white-space:nowrap}}
- th{{color:#8b93a1;font-weight:500;font-size:12px;position:sticky;top:0;background:#14171c}}
- tr:hover{{background:#1a1f27}}
- a{{color:#4ea1ff;text-decoration:none}}
- a:hover{{text-decoration:underline}}
- img{{width:72px;border-radius:3px;background:#fff}}
- .num{{font-variant-numeric:tabular-nums;color:#b9c2cf}}
- .err{{color:#ff7b72}}
+ :root{{
+   color-scheme:dark;
+   --bg:#12100e; --surface:#1b1713; --surface-2:#241f19; --surface-3:#2c251e;
+   --ink:#f2ece2; --dim:#b3a89a; --faint:#8d8377;
+   --line:#3b332a; --line-strong:#55493c;
+   --accent:#e8b45a; --accent-ink:#1a1206;
+   --danger:#ff9b90; --focus:#9ecbff;
+   --r:10px; --r-sm:6px;
+   --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+ }}
+ *{{box-sizing:border-box}}
+ body{{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
+       font:15px/1.5 var(--font-ui);}}
+ :where(a):focus-visible{{outline:2px solid var(--focus);outline-offset:3px}}
+ .wrap{{max-width:1900px;margin:0 auto;padding:0 clamp(16px,2vw,24px)}}
+ header{{border-bottom:1px solid var(--line);background:var(--surface)}}
+ .head{{padding:26px 0 22px}}
+ h1{{margin:0;font-size:clamp(22px,2vw,30px);font-weight:650;letter-spacing:-.02em}}
+ .sub{{color:var(--dim);font-size:13.5px;margin-top:6px;
+       font-variant-numeric:tabular-nums;overflow-wrap:anywhere}}
+ main{{padding:24px 0 48px}}
+ .cards{{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));
+         gap:16px;align-items:start}}
+ .card{{display:flex;flex-direction:column;gap:14px;min-width:0;
+        background:var(--surface);border:1px solid var(--line);
+        border-radius:var(--r);padding:18px 18px 16px;}}
+ .card:hover{{border-color:var(--line-strong)}}
+ .card-head{{display:flex;align-items:baseline;justify-content:space-between;
+             gap:12px;min-width:0}}
+ .card h2{{margin:0;font-size:17px;font-weight:650;line-height:1.3;
+           overflow-wrap:anywhere}}
+ .card h2 a{{color:var(--ink);text-decoration:none}}
+ .card h2 a:hover{{color:var(--accent)}}
+ .dur{{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums;
+       white-space:nowrap}}
+ .stats{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+         gap:10px 12px;margin:0}}
+ .stats div{{min-width:0}}
+ dt{{color:var(--faint);font-size:10.5px;letter-spacing:.02em;margin:0}}
+ dd{{margin:1px 0 0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;
+     overflow:hidden;text-overflow:ellipsis}}
+ .meter{{height:4px;border-radius:999px;background:var(--surface-3);overflow:hidden}}
+ .meter span{{display:block;height:100%;background:var(--accent);border-radius:999px}}
+ .meter--empty{{background:var(--surface-2)}}
+ .open{{align-self:flex-start;color:var(--accent);font-size:13.5px;font-weight:600;
+        text-decoration:none;margin-top:auto}}
+ .open:hover{{text-decoration:underline}}
+ .badge{{color:var(--danger);border:1px solid var(--danger);border-radius:var(--r-sm);
+         padding:1px 6px;font-size:11px;font-weight:600;white-space:nowrap}}
+ .card--error{{border-color:rgba(255,155,144,.45)}}
+ .err{{margin:0;color:var(--danger);font-size:13.5px;overflow-wrap:anywhere}}
+ .empty{{color:var(--dim);font-size:15px}}
+ @media (max-width:900px){{
+   .cards{{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}}
+ }}
+ @media (max-width:520px){{
+   .cards{{grid-template-columns:minmax(0,1fr);gap:12px}}
+   .card{{padding:16px}}
+ }}
 </style></head><body>
-<header><h1>Score + karaoke viewers — {n} take(s)</h1>
-<div class="sub">{run}</div></header>
-<table><thead><tr>{cover_th}<th>take</th><th>duration</th><th>words</th>
-<th>lines</th><th>coverage</th><th>bars</th><th>chords</th>{pages_th}
-<th>viewer</th></tr></thead><tbody>
-{rows}
-</tbody></table></body></html>
+<header><div class="wrap head"><h1>Score + karaoke viewers</h1>
+<div class="sub">{run} · {n} take(s)</div></div></header>
+<main><div class="wrap"><div class="cards">
+{cards}
+</div></div></main></body></html>
 """
 
 
@@ -364,6 +410,19 @@ def duration_of(audio: Path | None) -> float:
 def mmss(seconds: float) -> str:
     m, s = divmod(int(seconds), 60)
     return f"{m}:{s:02d}"
+
+
+def coverage_pct(value) -> int | None:
+    """Coverage as 0–100, accepting either a ratio or a percentage."""
+    if value is None:
+        return None
+    try:
+        pct = float(value)
+    except (TypeError, ValueError):
+        return None
+    if pct <= 1:
+        pct *= 100
+    return max(0, min(100, round(pct)))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -424,7 +483,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit:
         takes = takes[:args.limit]
 
-    rows = []
+    cards = []
     ok_names: set[str] = set()
     built = 0
     for i, take in enumerate(takes, 1):
@@ -485,46 +544,56 @@ def main(argv: list[str] | None = None) -> int:
         n_lines = len((words_data or {}).get("lines") or [])
         coverage = ((words_data or {}).get("qa") or {}).get("coverage")
         cov_text = "—" if coverage is None else f"{coverage:.2f}"
+        pct = coverage_pct(coverage)
         bars = count_lines(take.lab / "downbeat.lab") if take.lab else 0
         chords = count_lines(take.lab / "chord.lab") if take.lab else 0
 
-        cover = ""
+        href = html.escape(f"{take.name}/viewer.html", quote=True)
+        name = html.escape(take.name)
+        stats = [
+            ("words", n_words),
+            ("lines", n_lines),
+            ("coverage", cov_text),
+            ("bars", bars),
+            ("chords", chords),
+        ]
         if not args.no_pages:
-            cover = (f'<td><a href="{html.escape(take.name)}/viewer.html">'
-                     f'<img src="{html.escape(take.name)}/pages/{pages[0].name}" '
-                     f'alt=""></a></td>' if pages else "<td></td>")
-        rows.append(
-            "<tr>"
-            + cover
-            + f'<td><a href="{html.escape(take.name)}/viewer.html">'
-              f'{html.escape(take.name)}</a></td>'
-            + f'<td class="num">{mmss(duration)}</td>'
-            + f'<td class="num">{n_words}</td>'
-            + f'<td class="num">{n_lines}</td>'
-            + f'<td class="num">{cov_text}</td>'
-            + f'<td class="num">{bars}</td>'
-            + f'<td class="num">{chords}</td>'
-            + (f'<td class="num">{len(pages)}</td>' if not args.no_pages else "")
-            + f'<td><a href="{html.escape(take.name)}/viewer.html">open</a></td>'
-            "</tr>")
+            stats.append(("pages", len(pages)))
+        stats_html = "".join(
+            f"<div><dt>{label}</dt><dd>{html.escape(str(value))}</dd></div>"
+            for label, value in stats)
+        if pct is None:
+            meter = '<div class="meter meter--empty" aria-hidden="true"><span></span></div>'
+        else:
+            meter = (f'<div class="meter" role="img" '
+                     f'aria-label="Word coverage {pct}%">'
+                     f'<span style="width:{pct}%"></span></div>')
+        cards.append(
+            '<article class="card">'
+            f'<div class="card-head"><h2><a href="{href}">{name}</a></h2>'
+            f'<span class="dur">{mmss(duration)}</span></div>'
+            f'<dl class="stats">{stats_html}</dl>'
+            f'{meter}'
+            f'<a class="open" href="{href}">Open viewer</a>'
+            '</article>')
         ok_names.add(take.name)
         print(f"[{i}/{len(takes)}] {take.name}  {duration:.0f}s  "
               f"{n_words} words  {len(pages)} pages", flush=True)
 
-    error_span = 7 if args.no_pages else 9
     for take in takes:
         if take.error and take.name not in ok_names:
-            rows.append(
-                f'<tr><td class="err">{html.escape(take.name)}</td>'
-                f'<td colspan="{error_span}" class="err">'
-                f'{html.escape(take.error)}</td></tr>')
+            cards.append(
+                '<article class="card card--error">'
+                f'<div class="card-head"><h2>{html.escape(take.name)}</h2>'
+                '<span class="badge">error</span></div>'
+                f'<p class="err">{html.escape(take.error)}</p>'
+                '</article>')
 
     index = out_root / "index.html"
     index.write_text(
-        INDEX.format(run=html.escape(run.name), n=len(rows),
-                     rows="\n".join(rows),
-                     cover_th="" if args.no_pages else "<th>cover</th>",
-                     pages_th="" if args.no_pages else "<th>pages</th>"),
+        INDEX.format(run=html.escape(run.name), n=len(takes),
+                     cards="\n".join(cards) or
+                     '<p class="empty">No takes found.</p>'),
         encoding="utf-8")
     print(f"\nbuilt {built} viewer(s); index: {index}")
     return 0

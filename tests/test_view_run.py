@@ -181,6 +181,50 @@ class Words(unittest.TestCase):
         self.assertEqual([line["i"] for line in lines], [0])
 
 
+class ViewerUI(unittest.TestCase):
+    """Static checks for the tiled, self-contained viewer UI (no browser)."""
+
+    def test_template_has_tiled_workspace_and_no_network(self) -> None:
+        text = (ROOT / "scripts" / "score_player-template.html").read_text(
+            encoding="utf-8")
+        for marker in ("workspace", "col--main", "col--side", "line-list",
+                       "ResizeObserver", "aria-pressed", ":focus-visible",
+                       "prefers-reduced-motion", "@media (max-width:"):
+            self.assertIn(marker, text)
+        self.assertNotIn("http://", text)
+        self.assertNotIn("https://", text)
+        self.assertNotIn("<table", text)
+
+    def test_generated_page_has_lanes_and_line_navigator(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "take" / "viewer.html"
+            score_viewer.render_html({
+                "duration": 2.0, "bars": [], "beats": [], "chords": [],
+                "sections": [], "notes": [], "peaks": [], "pages": [],
+                "barsPerPage": 0, "zoomSpan": 2.0, "audio": "audio.mp3",
+                "words": [["hello", 0.1, 0.4, 0]],
+                "lines": [{"i": 0, "t": "hello", "s": 0.1, "e": 0.4}],
+            }, out, "take")
+            text = out.read_text(encoding="utf-8")
+            for marker in ('id="grid"', 'id="linelist"', 'id="kprog"',
+                           'id="wave"', 'id="roll"', 'id="scorecard"',
+                           'aria-label="Lyric lines"'):
+                self.assertIn(marker, text)
+
+    def test_index_template_is_a_card_grid(self) -> None:
+        page = view_run.INDEX.format(run="run", n=1, cards='<article class="card"></article>')
+        self.assertIn("grid-template-columns", page)
+        self.assertIn('class="card"', page)
+        self.assertIn("@media (max-width:", page)
+        self.assertNotIn("<table", page)
+
+    def test_coverage_accepts_ratio_or_percentage(self) -> None:
+        self.assertEqual(view_run.coverage_pct(0.934), 93)
+        self.assertEqual(view_run.coverage_pct(93.4), 93)
+        self.assertIsNone(view_run.coverage_pct(None))
+        self.assertIsNone(view_run.coverage_pct("n/a"))
+
+
 class Chords(unittest.TestCase):
     def test_pretty_chord(self) -> None:
         self.assertEqual(score_viewer.pretty_chord("D:maj"), "D")
@@ -259,6 +303,9 @@ class Render(unittest.TestCase):
             self.assertTrue((out / "index.html").is_file())
             self.assertTrue((out / "take" / "viewer.html").is_file())
             self.assertTrue((out / "take" / "audio.wav").is_file())
+            index = (out / "index.html").read_text(encoding="utf-8")
+            self.assertIn('class="card"', index)
+            self.assertIn("Open viewer", index)
 
 
 if __name__ == "__main__":

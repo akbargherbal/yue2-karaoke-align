@@ -1,8 +1,8 @@
 # SCORE-PLAYER.md — the score and the karaoke line on one timeline
 
-Status: **optional inspection surface, 2026-11-21.** This is a viewer, not a new
-alignment path and not an accuracy claim. The desktop UI is due for a redesign;
-see [VIEWER-UI-PLAN.md](VIEWER-UI-PLAN.md).
+Status: **optional inspection surface, UI redesigned 2026-11-27.** This is a
+viewer, not a new alignment path and not an accuracy claim. The desktop layout,
+design rationale and viewport QA are in [VIEWER-UI-PLAN.md](VIEWER-UI-PLAN.md).
 
 The A1 player (`<song>.player.html`) highlights words but has no musical
 context. The `score-lab` viewer (`akbargherbal/score-lab`, MIT) has the musical
@@ -109,13 +109,40 @@ Run [`scripts/a1_align_run.py`](../scripts/a1_align_run.py) first.
 
 ```text
 <out>/
-├── index.html                 # duration, words, lines, coverage, bars, chords
+├── index.html                 # responsive card gallery: duration, words,
+│                              #   lines, coverage meter, bars, chords
 ├── <take>/
 │   ├── viewer.html            # self-contained page, opens from file://
 │   ├── audio.mp3              # copied/fetched so the page is portable
 │   └── pages/p-1.png …        # optional score pages
 └── .transcripts/              # archive unpack cache (only if archives were used)
 ```
+
+## Layout and controls
+
+`viewer.html` is a tiled workspace inside a centred ~2600 px max-width. A sticky
+top bar holds the title, transport (play/pause, seek, clock), readout chips
+(bar/chord/section/word) and the `8-bar zoom` / `Follow playhead` toggles. Below
+it, two columns share the viewport:
+
+- **left** — the karaoke lyric block (current line, line-progress meter,
+  previous/next line), then the waveform and the chords / sections lanes;
+- **right** — the piano roll (vocal + instrumental roles), a click-to-seek line
+  navigator, and the current score page when pages were built.
+
+At ≤1100 px the columns narrow; at ≤900 px they stack into one column and the
+top bar stops sticking. At ≤700 px the title and controls wrap and the lyric
+type scales down. Lanes with no data are hidden rather than left as empty boxes;
+if the side column is fully empty the workspace becomes single-column.
+
+Canvases are sized from their container with `ResizeObserver` and painted at
+device-pixel ratio (waveform 180–280 px, piano roll 260–460 px, chords/sections
+60–120 px), so all lanes share one time viewport and playhead. Clicking a canvas
+or a line in the navigator seeks; `Space` toggles play/pause, `←`/`→` seek ±2 s,
+`z` toggles 8-bar zoom and `f` toggles playhead following. Zoom and follow
+choices persist in `localStorage`; `#t=75` still opens at a given time. Focus
+rings are visible, controls have accessible names, and reduced-motion settings
+are respected. Nothing in the page uses a CDN, webfont or network request.
 
 ## How the timeline is built
 

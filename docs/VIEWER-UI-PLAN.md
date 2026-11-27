@@ -1,8 +1,42 @@
 # VIEWER-UI-PLAN.md — redesign the score + karaoke viewer
 
-Status: **planned, not started.** 2026-11-27. This is a handoff for the next
-session on a cheaper CPU VM, with a dedicated frontend/design skill loaded
-first. The current viewer works but its desktop layout is not acceptable.
+Status: **shipped, 2026-11-27.** Implemented after loading the
+`frontend-design` and `ux-designer` skills; verified in headless Chromium at
+all four target viewports against the real four-take run. The rest of this file
+is the original design brief, kept as the record of the acceptance criteria.
+See [Shipped result](#shipped-result) for what actually went out.
+
+## Shipped result
+
+Rebuilt `scripts/score_player-template.html`, the `view_run.py` index and this
+run's generated viewers in place:
+`/content/20261127-181403_wolf_random4_a015/karaoke/score/` (4 takes, 259/239/
+279/214 s, 131 words each). A1 `.player.html`, alignment, audio and the
+`words.json` schema were not touched.
+
+| Viewport | `scrollWidth` vs `innerWidth` | Page height | Wave / chords / sections width | Piano roll |
+|---|---|---|---|---|
+| 2560×1440 | 2560 / 2560 | 1440 | 1546 | 898×460 |
+| 1920×1080 | 1920 / 1920 | 1080 | 1143 | 661×346 |
+| 1440×900 | 1440 / 1440 | 900 | 840 | 484×260 |
+| 390×844 | 390 / 390 | 1735 | 332 | 332×260 |
+
+All four widths: no horizontal scroll, no clipped controls, no console errors,
+no network requests (only local `file://` HTML/audio), and the line navigator
+highlights the active lyric. The index grid is 4/4/3/1 columns at those widths.
+
+Also verified with headless Chromium: `Space` play/pause, `←`/`→` seek ±2 s,
+`z` zoom and `f` follow toggles (both persisted in `localStorage` across
+reload), line-list click-to-seek, visible `:focus-visible` rings on all controls,
+DPR-2 backing store (1143 CSS px → 2285 device px) and clean resize via
+`ResizeObserver`. Words-only and lab-only takes collapse all empty lanes;
+`python3 -m unittest discover tests -q` passes 24 tests.
+
+Decisions: `--no-pages` is the target (no MuseScore on the VM); the right column
+carries a click-to-seek line navigator instead of a decorative filler; an
+experiment that stretched lanes to fill the viewport was reverted because it
+created a hollow panel on words-only takes. The A1 `.player.html` is unchanged
+and remains a later pass.
 
 ## Why this exists
 
