@@ -10,16 +10,43 @@ tags, not package releases.
 
 ### Added
 
+- Nothing yet.
+
+## [0.3.0] - 2026-12-15
+
+Five Stars enrichment. The 177-track lyric dataset now carries audio
+references, SheetSage2 timing and word-level karaoke timings. Alignment
+behaviour is unchanged. This release also ships the small-idea front door that
+landed after v0.2.0.
+
+### Added
+
 - `docs/plans/TEMPLATE.md`, a one-page plan template with a cheapest-check and
   stop-rule section.
 - `prototypes/`, a home for small checks: one folder per question, five-part
   README, no audio or weights.
-- `make check`, which runs the docs check and the tests with Python 3 only.
 - README sections "Start something new" and "What runs on a small box".
+- `scripts/five_stars_pipeline.py`: asset fetch, unpack and verify; the
+  `derived/` layout with stage manifests; resumable `separate` and `align`
+  queues; a detached launcher, `status`, and `export`.
+- `tests/test_five_stars_pipeline.py`: queue, bulk-publish, reconciliation,
+  detached-launch and export tests on tiny fake files, with no models or audio.
+- `results/five-stars-enrichment.md`, seven workstreams of counts, QA and
+  hashes.
+- `docs/decisions/0005-bulk-gcs-io-per-batch.md` and
+  `docs/decisions/0006-audio-uri-archive-path.md`.
 
 ### Changed
 
-- `scripts/check_docs.py` also scans the prototypes index for a status line.
+- `/content/177_abc_lyrics_dataset_enriched.pkl` now has 24 columns: the
+  original 10 unchanged, 10 timing columns, and `alignment_words`,
+  `alignment_lines`, `alignment_qa`, `alignment_uris`. 177/177 tracks carry
+  24,292 aligned words and 4,992 lines.
+- Alignment queues fetch and publish in bulk instead of per track, which cut
+  upload overhead from about 14 s to 0.4 s per track.
+- After the export was verified, the disposable
+  `scratch_stems_delete_after_alignment/` prefix (177 vocal stems, 3.75 GiB) was
+  deleted on GCS. `a1/` and `manifests/` are kept.
 
 ## [0.2.0] - 2026-12-15
 

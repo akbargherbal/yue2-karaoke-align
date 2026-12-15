@@ -2,6 +2,10 @@
 
 Status: **complete** · last reviewed 2026-12-15
 
+Done 2026-12-15: all seven workstreams finished and each was tagged; evidence
+is in
+[`results/five-stars-enrichment.md`](../../results/five-stars-enrichment.md).
+
 Attach the existing Five Stars audio, SheetSage2 timing sidecars, and optional
 word-level karaoke timings to `/content/177_abc_lyrics_dataset.pkl`, so
 downstream work gets one verified table with a musical time axis alongside the

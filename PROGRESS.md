@@ -1,15 +1,15 @@
 # PROGRESS
 
 **Updated:** 2026-12-15
-**Branch:** `feat/five-stars-enrichment`
+**Branch:** `main`
 **Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
-**Release tag:** `v0.3.0` (after merge to `main`)
-**Last item:** workstream 7 — A1 outputs merged into the enriched pickle, export QA and viewer smoke passed, scratch stems deleted (checkpoint `enrich-export-done`)
-**Next item:** merge the branch to `main` and tag release `v0.3.0`
-**Test:** `make check` — 53 passed; docs check — 209 local links, 0 problems
+**Release tag:** `v0.3.0` (on `main`)
+**Last item:** workstream 7 merged to `main` and released as `v0.3.0` (checkpoint `enrich-export-done`)
+**Next item:** none — the enrichment plan is finished. Waiting on the owner's pick for the next piece of work.
+**Test:** `make check` — 53 passed; docs check — 212 local links, 0 problems
 **Open decision:** none.
 
-Plan (active): [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md)
+Plan (complete): [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md)
 Earlier plan (complete, archived): [`docs/archive/2026-12/2026-12-15-repo-housekeeping.md`](docs/archive/2026-12/2026-12-15-repo-housekeeping.md)
 
 ## Resume
@@ -158,3 +158,7 @@ the `derived/` manifests and local PID/log/exit files, then continue at
   scratch stems prefix (177 objects, 3.75 GiB); `a1/` and `manifests/` kept.
   Recorded the `audio_uri` choice as decision 0006. Updated report; tagged
   `enrich-export-done`. Tests: 53 passed; docs check: 209 links, 0 problems.
+- **2026-12-15 — release.** Merged `feat/five-stars-enrichment` into `main`
+  with a merge commit (`804715e`), added the 0.3.0 changelog entry, fixed the
+  stale `docs/README.md` plan status, and tagged `v0.3.0`. The plan is complete;
+  the lasting evidence is `results/five-stars-enrichment.md`.
