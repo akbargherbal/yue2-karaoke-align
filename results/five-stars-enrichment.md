@@ -136,4 +136,22 @@ Pilot track: `016ff6c5-d575-4c39-88a9-c6052fabc68c` (Kurd, 242.112 s).
 - **Format:** FLAC kept. The 21.9 MB upload took 7.9 s, so stem size is not a
   proven bottleneck; small-file upload time is mostly per-command latency.
 
-Next: workstream 5, separate all 177 tracks.
+## Workstream 5 — separate all 177 tracks (2026-12-15)
+
+Checkpoint: `enrich-separation-done`.
+
+- Ran the detached separation queue on the Tesla T4 from
+  2026-12-15T14:45:38Z to 2026-12-15T16:21:24Z (1 h 36 m), starting after the
+  pilot and skipping its verified row. 176 new tracks plus the pilot = **177
+  done, 0 failed**; no retries or failures in the log (`EXIT=0`).
+- Separation time: 3,243.7 s total, mean 18.33 s, range 14.24–23.82 s per
+  track. Upload + verify: 1,180.5 s total, mean 6.67 s, range 5.56–9.98 s.
+- Vocal FLAC total: 4,029,955,449 bytes (3.75 GiB).
+- Verification pass after the queue: `stems.jsonl` has 177/177 rows `done`;
+  `gcloud storage ls --recursive` shows exactly 177 objects under
+  `scratch_stems_delete_after_alignment/htdemucs-v1/`; every object exists and
+  its size matches its manifest row (0 missing, 0 size mismatches). Each upload
+  also checked remote size/MD5 before the row was marked done.
+- All stems use `htdemucs` on `cuda`.
+
+Next: workstream 6, align all 177 tracks from the saved vocal stems.

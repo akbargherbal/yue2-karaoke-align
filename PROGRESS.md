@@ -4,8 +4,8 @@
 **Branch:** `feat/five-stars-enrichment`
 **Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
 **Release tag:** `v0.3.0` (after merge to `main`)
-**Last item:** workstream 4 — one-track GPU pilot passed separation, upload, alignment, QA and resume-skip checks (checkpoint `enrich-pilot-done`)
-**Next item:** workstream 5 — separate all 177 tracks (resume from `stems.jsonl`, retry failures, verify all scratch stems)
+**Last item:** workstream 5 — all 177 vocal stems separated, uploaded and verified against `stems.jsonl` (checkpoint `enrich-separation-done`)
+**Next item:** workstream 6 — align all 177 tracks from the saved vocal stems (resume from `a1.jsonl`, upload/verify outputs, record QA)
 **Test:** `make check` — 47 passed; docs check — 201 local links, 0 problems
 **Open decision:** none.
 
@@ -131,3 +131,10 @@ the `derived/` manifests and local PID/log/exit files, then continue at
   unpacked local asset (with tar-member fallback) since GCS keeps MP3s only
   inside the maqam tars. Updated report; tagged `enrich-pilot-done`. Tests:
   47 passed; docs check: 201 links, 0 problems.
+- **2026-12-15 — workstream 5.** Ran the detached separation queue on the T4
+  from 14:45:38Z to 16:21:24Z; 176 new tracks plus the pilot = 177 done,
+  0 failed. Separation mean 18.33 s, upload mean 6.67 s; vocal FLAC total
+  4,029,955,449 bytes (3.75 GiB). Verified 177/177 manifest rows done and
+  177/177 GCS objects present with matching sizes (0 missing, 0 mismatch).
+  Updated report; tagged `enrich-separation-done`. Tests: 47 passed; docs
+  check: 201 links, 0 problems.

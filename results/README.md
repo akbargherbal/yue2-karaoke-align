@@ -37,7 +37,7 @@ extensions. Do not remove a file from `.gitignore` to make a result "complete".
 | [a1/corpus4-2026-10-29/](a1/corpus4-2026-10-29/) | 2026-10-29 | the 4 reviewer-sourced tracks aligned on CPU | [corpus/CORPUS.md](corpus/CORPUS.md) |
 | [corpus/](corpus/) | 2026-10-29 | 167/167 matched in-scope tracks have an SRT; 0 missing | [PROGRESS](../PROGRESS.md) |
 | [STEM-RUN-2026-10-28.md](STEM-RUN-2026-10-28.md) | 2026-10-28 | all 214 in-scope tracks separated once, 0 failed | [STEM-CACHE](../docs/reference/STEM-CACHE.md) |
-| [five-stars-enrichment.md](five-stars-enrichment.md) | 2026-12-15 | Five Stars assets verified; enriched pickle has all timing columns; resumable queues and one-track GPU pilot passed QA and resume-skip | [Enrichment plan](../docs/plans/2026-12-15-five-stars-enrichment.md) |
+| [five-stars-enrichment.md](five-stars-enrichment.md) | 2026-12-15 | Five Stars assets verified; enriched pickle has all timing columns; resumable queues, pilot, and full separation of 177/177 vocal stems passed verification | [Enrichment plan](../docs/plans/2026-12-15-five-stars-enrichment.md) |
 
 The full published artifacts are on GCS under
 `gs://akbar-december-2024-backup/SRT/v1/` and
