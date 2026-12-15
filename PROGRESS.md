@@ -1,12 +1,13 @@
 # PROGRESS
 
 **Updated:** 2026-12-15
-**Branch:** `chore/repo-housekeeping`
+**Branch:** `main`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
-**Last item:** 6 — GitHub close-out started; issue #1 closed after verifying the repeat gate
-**Next item:** 6 — open and merge the PR, then tag and release `v0.2.0`
+**Release tag:** `v0.2.0`
+**Last item:** 6 — housekeeping merged in PR #2, issue #1 closed, `v0.2.0` released
+**Next item:** Track B Phase 0 — the tokenizer reality check (CPU, ~30 min)
 **Test:** `python3 -m unittest discover -s tests` — 31 passed; `python3 scripts/check_docs.py` — 183 local links, 0 problems
-**Open decision:** none
+**Open decision:** project direction after housekeeping. `PLAN.md` recommends Phase 0; the alternative is Track A gold anchors.
 
 Plan: [`docs/plans/2026-12-15-repo-housekeeping.md`](docs/plans/2026-12-15-repo-housekeeping.md)
 
@@ -14,7 +15,7 @@ Plan: [`docs/plans/2026-12-15-repo-housekeeping.md`](docs/plans/2026-12-15-repo-
 
 ```bash
 git fetch
-git switch chore/repo-housekeeping
+git switch main
 git pull
 git log --oneline -10
 cat PROGRESS.md
@@ -58,6 +59,7 @@ Continue at **Next item**. Do not redo finished items.
   and `.github/PULL_REQUEST_TEMPLATE.md`; added status lines to the A0/B2
   findings and the stem runbook. Tests: 31 passed; docs check: 183 links, 0
   problems.
-- **2026-12-15 — item 6 (started).** Closed issue #1 with the fix commit and the
-  test evidence. The gate was already in `scripts/a1_repeats.py`; the issue was
-  stale, not the code. Next: merge the branch and publish the release.
+- **2026-12-15 — item 6.** Closed issue #1 with the fix commit and test
+  evidence. Opened PR #2 (`chore/repo-housekeeping` → `main`) and merged it with
+  a merge commit. Tagged and released `v0.2.0`; published the existing `v0.1.0`
+  tag as a release too. Tests: 31 passed; docs check: 183 links, 0 problems.
