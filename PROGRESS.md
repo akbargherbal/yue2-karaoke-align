@@ -162,3 +162,9 @@ the `derived/` manifests and local PID/log/exit files, then continue at
   with a merge commit (`804715e`), added the 0.3.0 changelog entry, fixed the
   stale `docs/README.md` plan status, and tagged `v0.3.0`. The plan is complete;
   the lasting evidence is `results/five-stars-enrichment.md`.
+- **2026-12-15 — backup before shutdown.** Copied the final enriched pickle,
+  the 10-track sample and the unchanged source pickle to
+  `gs://…/five_stars/v1/derived/exports/` with one `gcloud storage cp`; read
+  back one listing and confirmed size and MD5 match all three local files.
+  Nothing else on this VM is needed: `a1/` (531 objects) and `manifests/` are
+  on GCS, and the local stem cache, model cache and logs are disposable.

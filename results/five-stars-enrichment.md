@@ -220,3 +220,16 @@ Checkpoint: `enrich-export-done`.
 The pickle stays generated output and is not committed. Its twenty-column
 pre-export hash and the final hash are both in this report, so anyone can
 rebuild and compare.
+
+Copies of the generated files live on GCS under
+`gs://…/five_stars/v1/derived/exports/`:
+
+| File | Bytes | MD5 |
+|---|---|---|
+| `177_abc_lyrics_dataset_enriched.pkl` | 8,960,851 | `PCvLH3YrcczgKEappx6uyw==` |
+| `sample_177_abc_lyrics_dataset_enriched.pkl` | 468,151 | `iA8kT94dPj+4vjqfCruF7w==` |
+| `177_abc_lyrics_dataset.pkl` (source, unchanged) | 1,606,364 | `2fWDQI4tHvzWrixydjUMIA==` |
+
+Sizes and MD5s were read back from one listing and match the local files, so
+the export survives losing the VM. Rebuilding from scratch is also possible:
+the scripts, the source assets and all 531 A1 timing files are on GCS.
