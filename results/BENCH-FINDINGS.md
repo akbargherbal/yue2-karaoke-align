@@ -1,5 +1,7 @@
 # B2 Findings — word-level forced alignment on real YuE2 renders
 
+Status: **complete** · 2026-10-15 · first pick superseded by the addendum; use the base mirror
+
 **Verdict: pick `rabah2026/wav2vec2-large-xlsr-53-arabic-quran-v_final`.**
 It tops the cross-model consensus *and* survives the decisive silent-intro test,
 at baseline cost. `jonatasgrosman/...-arabic` is a statistically tied fallback.

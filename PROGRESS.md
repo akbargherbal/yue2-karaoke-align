@@ -3,9 +3,9 @@
 **Updated:** 2026-12-15
 **Branch:** `chore/repo-housekeeping`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
-**Last item:** 4 — freeze archived snapshots and fix stale status lines
-**Next item:** 5 — add the docs check, test, changelog and PR checklist
-**Test:** `python3 -m unittest discover -s tests` — 24 passed; local Markdown links — 0 broken
+**Last item:** 5 — docs check, test, changelog and PR checklist
+**Next item:** 6 — close issue #1, open and merge the PR, tag and release `v0.2.0`
+**Test:** `python3 -m unittest discover -s tests` — 31 passed; `python3 scripts/check_docs.py` — 183 local links, 0 problems
 **Open decision:** none
 
 Plan: [`docs/plans/2026-12-15-repo-housekeeping.md`](docs/plans/2026-12-15-repo-housekeeping.md)
@@ -19,6 +19,7 @@ git pull
 git log --oneline -10
 cat PROGRESS.md
 python3 -m unittest discover -s tests
+python3 scripts/check_docs.py
 ```
 
 Continue at **Next item**. Do not redo finished items.
@@ -51,3 +52,9 @@ Continue at **Next item**. Do not redo finished items.
   Route A unproven), and the PARENT-CONTEXT environment claim (it assumed a box
   with no `/content`). Added a cold-rebuild section to A1-RUNBOOK. Tests: 24
   passed; links: 0 broken.
+- **2026-12-15 — item 5.** Added `scripts/check_docs.py` (local links, status
+  lines, archive banners, PROGRESS fields, notice paths) and
+  `tests/test_docs.py` (7 tests, including the real repo). Added `CHANGELOG.md`
+  and `.github/PULL_REQUEST_TEMPLATE.md`; added status lines to the A0/B2
+  findings and the stem runbook. Tests: 31 passed; docs check: 183 links, 0
+  problems.

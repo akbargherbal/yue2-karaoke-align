@@ -1,8 +1,11 @@
 # A0-FINDINGS.md — Track A0a result (Suno proxy)
 
-**Verdict: PASS on the objective screen, at word level.** Not yet the real
-answer — A0b (a YuE2 render) is still required — but it is a clear positive, and
-the failure we feared (WhisperX-style hallucination) did not appear.
+Status: **complete** · 2026-10-15 · the A0b gate was later satisfied by B2
+
+**Verdict: PASS on the objective screen, at word level.** At the time, A0b (a
+real YuE2 render) was still required; B2 later satisfied it. But this was a clear
+positive, and the failure we feared (WhisperX-style hallucination) did not
+appear.
 
 Date 2026-10-15. Run on the local CPU box (no GPU). Method and protocol:
 [docs/runbooks/A0-RUNBOOK.md](../docs/runbooks/A0-RUNBOOK.md).

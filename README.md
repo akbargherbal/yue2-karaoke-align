@@ -24,7 +24,7 @@ generation itself is still an unstarted experiment.
 | Player | word-highlighting HTML from A1; optional score + karaoke viewer shipped 2026-11-27 |
 | **Track B** — native extraction | **not started.** The tokenizer check (Phase 0) has not been run |
 | Accuracy | word-level validated; **no gold human timings yet**, so the model choice is a cost tie, not an accuracy verdict |
-| Tests | 24 pass (`python3 -m unittest discover -s tests`) |
+| Tests | 31 pass (`python3 -m unittest discover -s tests`), including the docs check |
 
 What is left is quality, not coverage: gold anchors, a listen-through of the
 weakest songs, and the optional Track B slice. The live checkpoint is
@@ -158,6 +158,7 @@ Standalone. This repo **consumes** the sibling's rendered audio + prompt lyrics
 README.md                     this file: orientation and quick start
 PLAN.md                       roadmap: phases, gates, hardware, effort
 PROGRESS.md                   live checkpoint: last item, next item, test result
+CHANGELOG.md                  release-level history
 AGENTS.md                     rules for agents working here
 THIRD_PARTY_NOTICES.md        attribution for adapted third-party code
 LICENSE                       MIT

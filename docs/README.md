@@ -40,6 +40,7 @@ The folder is split by what a document is *for*, not by date.
 | [README.md](../README.md) | orientation | current |
 | [PLAN.md](../PLAN.md) | roadmap | active |
 | [PROGRESS.md](../PROGRESS.md) | live checkpoint | updated every commit |
+| [CHANGELOG.md](../CHANGELOG.md) | release history | current |
 | [AGENTS.md](../AGENTS.md) | agent rules | active |
 | [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | legal | active |
 
