@@ -3,8 +3,8 @@
 **Updated:** 2026-12-15
 **Branch:** `chore/repo-housekeeping`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
-**Last item:** 1 — move docs into type folders, add the map, conventions and results index
-**Next item:** 2 — add the decision log and link it from `docs/README.md`
+**Last item:** 2 — decision log
+**Next item:** 3 — refresh the root README and PLAN to the 2026-12-15 state
 **Test:** `python3 -m unittest discover -s tests` — 24 passed; local Markdown links — 0 broken
 **Open decision:** none
 
@@ -35,3 +35,7 @@ Continue at **Next item**. Do not redo finished items.
   `results/README.md`. Repaired every local link and repo-relative path in the
   moved docs, the root README/PLAN, result notes and code docstrings. Tests: 24
   passed; links: 0 broken.
+- **2026-12-15 — item 2.** Added the decision log: four accepted records for
+  forced alignment, the two-stem cache, the production aligner and the docs
+  layout, with evidence links and a template. Linked the log from
+  `docs/README.md`. Tests: 24 passed; links: 0 broken.

@@ -28,6 +28,7 @@ The folder is split by what a document is *for*, not by date.
 | use the score + karaoke viewer | [SCORE-PLAYER.md](reference/SCORE-PLAYER.md) |
 | plan the cross-repo timed transcript | [CROSS-PROJECT.md](plans/CROSS-PROJECT.md) |
 | see the 2026-10-28/29 corpus result | [results/README.md](../results/README.md) (evidence index) |
+| see why a choice was made | [decisions/README.md](decisions/README.md) |
 | see how this relates to the sibling repo | [PARENT-CONTEXT.md](reference/PARENT-CONTEXT.md) |
 
 ## Current documents
@@ -69,6 +70,15 @@ The folder is split by what a document is *for*, not by date.
 | [A1-EXPANDER.md](plans/A1-EXPANDER.md) | proposed, not implemented | compact lyric sheets → expander design |
 | [CROSS-PROJECT.md](plans/CROSS-PROJECT.md) | planning note, not started | timed transcripts across three repos |
 | [2026-12-15-repo-housekeeping.md](plans/2026-12-15-repo-housekeeping.md) | active | this repo's documentation and git housekeeping |
+
+### decisions/
+
+| Path | Status | What it settles |
+|---|---|---|
+| [0001-forced-alignment-over-asr.md](decisions/0001-forced-alignment-over-asr.md) | accepted 2026-10-15 | forced alignment, not ASR |
+| [0002-two-stem-cache.md](decisions/0002-two-stem-cache.md) | accepted 2026-10-28 | two stems, content-addressed, once |
+| [0003-one-production-aligner.md](decisions/0003-one-production-aligner.md) | accepted 2026-10-15 | the base Arabic XLSR mirror |
+| [0004-documentation-layout.md](decisions/0004-documentation-layout.md) | accepted 2026-12-15 | this folder layout and the live checkpoint |
 
 ### Data and evidence
 
