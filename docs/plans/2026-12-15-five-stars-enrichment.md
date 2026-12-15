@@ -1,6 +1,6 @@
 # Five Stars dataset enrichment — plan (2026-12-15)
 
-Status: **proposed** · last reviewed 2026-12-15
+Status: **complete** · last reviewed 2026-12-15
 
 Attach the existing Five Stars audio, SheetSage2 timing sidecars, and optional
 word-level karaoke timings to `/content/177_abc_lyrics_dataset.pkl`, so
@@ -115,10 +115,11 @@ Rules:
    redone. A `running` row left by a dead VM counts as `pending`.
 5. Skip only verified `done` rows. Retry `failed` rows. Never silently drop a
    track; every track has a row even when it fails.
-6. Upload each finished track immediately from the worker. An optional one-way
-   local -> GCS watcher may sweep sealed files every 2 minutes as a safety net:
-   no two-way sync, no deletes, no `.tmp`/`.part`/log files, and the watcher
-   never changes the manifest or acts as the completion authority.
+6. Do GCS I/O in bulk, not per track ([decision 0005](../decisions/0005-bulk-gcs-io-per-batch.md)):
+   fetch stems with one recursive copy, align locally, upload new outputs with
+   one recursive copy, verify with one recursive listing, then update the
+   manifest once. A staged local output is not `done` until the remote check
+   passes.
 
 ### Queue order and device policy
 
@@ -127,9 +128,10 @@ Rules:
   paid T4s pick up the remaining tracks. Same prefix and manifest for both. Use
   a soft time budget and failure limit on paid sessions; per-track checkpointing
   means even an abrupt stop loses at most the current track.
-- **Queue 2 — CTC alignment:** read verified vocal stems from the scratch
-  prefix, run A1 with `--skip-separation` one track at a time, upload
-  `words.json`, `.srt`, and `.vtt` to `a1/<track_id>/`, then update `a1.jsonl`.
+- **Queue 2 — CTC alignment:** fetch verified vocal stems from the scratch
+  prefix in one bulk copy, run A1 with `--skip-separation` one track at a time
+  and stage `words.json`, `.srt`, and `.vtt` locally, then upload all staged
+  outputs to `a1/<track_id>/`, verify them, and update `a1.jsonl` once per run.
   Alignment can run on CPU while waiting for a GPU, or on a GPU when one is
   free. The source MP3 is not needed again after separation.
 
@@ -265,7 +267,8 @@ unless the stop rule fires.
 
 - Start the alignment queue detached from the saved vocal stems, on CPU or GPU
   as available. Resume by reading `a1.jsonl`; never rerun separation.
-- Upload each track's outputs immediately and update `a1.jsonl` with QA.
+- Align tracks locally, then upload outputs in bulk and update `a1.jsonl`
+  once with QA ([decision 0005](../decisions/0005-bulk-gcs-io-per-batch.md)).
   Keep statuses for any failed tracks; do not silently drop them.
 - Checkpoint: `enrich-alignment-done`.
 

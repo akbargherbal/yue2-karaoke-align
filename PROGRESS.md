@@ -1,29 +1,34 @@
 # PROGRESS
 
 **Updated:** 2026-12-15
-**Branch:** `main`
-**Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
-**Release tag:** `v0.2.0`
-**Last item:** housekeeping — added the detached long-running jobs rule to `AGENTS.md`
-**Next item:** start workstream 1 on a fresh GPU VM: create branch and baseline tag, fetch and verify Five Stars assets
-**Test:** `make check` — 32 passed; docs check — 196 local links, 0 problems
-**Open decision:** none; the plan is ready to run on a new GPU VM.
+**Branch:** `feat/five-stars-enrichment`
+**Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
+**Release tag:** `v0.3.0` (after merge to `main`)
+**Last item:** workstream 7 — A1 outputs merged into the enriched pickle, export QA and viewer smoke passed, scratch stems deleted (checkpoint `enrich-export-done`)
+**Next item:** merge the branch to `main` and tag release `v0.3.0`
+**Test:** `make check` — 53 passed; docs check — 209 local links, 0 problems
+**Open decision:** none.
 
-Plan (complete, archived): [`docs/archive/2026-12/2026-12-15-repo-housekeeping.md`](docs/archive/2026-12/2026-12-15-repo-housekeeping.md)
+Plan (active): [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md)
+Earlier plan (complete, archived): [`docs/archive/2026-12/2026-12-15-repo-housekeeping.md`](docs/archive/2026-12/2026-12-15-repo-housekeeping.md)
 
 ## Resume
 
 ```bash
 git fetch
-git switch main
+git switch feat/five-stars-enrichment
 git pull
 git log --oneline -10
 cat PROGRESS.md
-python3 -m unittest discover -s tests
-python3 scripts/check_docs.py
+make check
+gcloud auth list --filter=status:ACTIVE --format="value(account)"
+gcloud storage ls gs://akbar-december-2024-backup/arabmaqamrock/datasets/five_stars/v1/derived/
+ls -l work/run/ 2>/dev/null || true
 ```
 
-Continue at **Next item**. Do not redo finished items.
+For the full fresh-VM protocol, follow the plan's Housekeeping section: check
+the `derived/` manifests and local PID/log/exit files, then continue at
+**Next item**. Do not redo finished items.
 
 ## Log
 
@@ -89,3 +94,67 @@ Continue at **Next item**. Do not redo finished items.
   under `work/run/` and `work/logs/`, check progress from those files and the
   durable manifest, and remember that detaching survives a closed session but
   not a dead VM. Tests: 32 passed; docs check: 196 links, 0 problems.
+- **2026-12-15 — workstream 1.** Created branch
+  `feat/five-stars-enrichment` and baseline tag
+  `pre-five-stars-enrichment-2026-12-15`; push access confirmed. Added
+  `scripts/five_stars_pipeline.py` (`fetch-assets`, `unpack-assets`,
+  `verify-assets`, `init-derived`, `bootstrap`) and
+  `tests/test_five_stars_pipeline.py`. Downloaded the four audio tars,
+  `transcripts.zip`, `SHA256SUMS` and the corpus manifest into
+  `/content/five_stars_assets/`; unpacked and verified 4/4 tar hashes,
+  177/177 MP3 sizes and hashes, 177 transcript folders, 177/177 `meta.json`
+  status ok, 177/177 ABC byte matches, duration matches, and 1,593/1,593
+  sidecars. Created `derived/` README and two 177-row pending manifests on GCS.
+  Original pickle untouched. Added the metadata-only report
+  `results/five-stars-enrichment.md`; tagged `enrich-assets-done`. Tests:
+  38 passed; docs check: 199 links, 0 problems.
+- **2026-12-15 — workstream 2.** Added `attach-symbolic` to
+  `scripts/five_stars_pipeline.py` and tests for the `.lab` parsers and QA
+  checks. Wrote `/content/177_abc_lyrics_dataset_enriched.pkl` (177 rows,
+  6,693,494 bytes, SHA-256 `86241d…e36b4f0`), preserving the original 10
+  columns and adding `duration_s`, `audio_uri`, `audio_sha256` and the seven
+  `score_*` timing columns. All 177 tracks have non-empty timing columns; all
+  times are in bounds, all ranged pairs have `start < end`, and the source
+  pickle hash is unchanged. Updated the metadata-only report; tagged
+  `enrich-symbolic-done`. Tests: 40 passed; docs check: 201 links, 0 problems.
+- **2026-12-15 — workstream 3.** Added `separate`, `align`, `sync-scratch`,
+  `status`, and `launch` to `scripts/five_stars_pipeline.py`; added fake-file
+  tests for reconciliation, skip/resume, QA capture, launch PID/log/exit files,
+  status counts, and one-way sync filtering. Tests: 47 passed; docs check:
+  201 links, 0 problems. Tagged `enrich-workers-done`.
+- **2026-12-15 — workstream 4.** Ran `scripts/setup.sh --doctor` on the Tesla
+  T4 and piloted track `016ff6c5-d575-4c39-88a9-c6052fabc68c` through both
+  queues. Separation 21.517 s, vocal FLAC 21,893,155 bytes, upload 7.901 s;
+  alignment A1 9.2 s (queue wall 20.545 s), upload 12.534 s; 137/137 words,
+  coverage 0.971, on/off 2.69, intro ok, line mapping, 26 cues, repeat gate 0.
+  Second calls skipped both stages. Fixed source audio lookup to use the
+  unpacked local asset (with tar-member fallback) since GCS keeps MP3s only
+  inside the maqam tars. Updated report; tagged `enrich-pilot-done`. Tests:
+  47 passed; docs check: 201 links, 0 problems.
+- **2026-12-15 — workstream 5.** Ran the detached separation queue on the T4
+  from 14:45:38Z to 16:21:24Z; 176 new tracks plus the pilot = 177 done,
+  0 failed. Separation mean 18.33 s, upload mean 6.67 s; vocal FLAC total
+  4,029,955,449 bytes (3.75 GiB). Verified 177/177 manifest rows done and
+  177/177 GCS objects present with matching sizes (0 missing, 0 mismatch).
+  Updated report; tagged `enrich-separation-done`. Tests: 47 passed; docs
+  check: 201 links, 0 problems.
+- **2026-12-15 — workstream 6.** Aligned all 177 tracks on the T4 using local
+  staging and bulk GCS I/O (decision 0005). Alignment 4,003.7 s total, mean
+  22.62 s per track; 173 new tracks uploaded in one 71.976 s bulk pass, with one
+  recursive listing verifying all 531 objects and one manifest save. 177/177
+  done, 0 failed; 24,292/24,292 words aligned, mean coverage 0.974, 0 overlaps,
+  0 zero-length words, 2 tracks flagged by the repeat gate. Wrote a 10-track
+  protocol-4 sample at `/content/sample_177_abc_lyrics_dataset_enriched.pkl`.
+  Updated report; tagged `enrich-alignment-done`. Tests: 50 passed; docs
+  check: 204 links, 0 problems.
+- **2026-12-15 — workstream 7.** Added `export` to the pipeline: it fetches the
+  A1 prefix with one recursive copy, re-checks every file's size and SHA-256
+  against `a1.jsonl`, then merges `alignment_words`, `alignment_lines`,
+  `alignment_qa` and `alignment_uris` into the enriched pickle. Result: 177/177
+  done, 0 failed, 24,292 words, 4,992 lines, protocol 4, 8,960,851 bytes,
+  SHA-256 `8bb1ee94…`. Base 20 columns unchanged; aligned lines match `plain`
+  line counts for all 177 tracks; 531 A1 URIs resolve with matching sizes.
+  Viewer smoke on one 242 s track: 137 words, 26 lines, 110 bars. Deleted the
+  scratch stems prefix (177 objects, 3.75 GiB); `a1/` and `manifests/` kept.
+  Recorded the `audio_uri` choice as decision 0006. Updated report; tagged
+  `enrich-export-done`. Tests: 53 passed; docs check: 209 links, 0 problems.
