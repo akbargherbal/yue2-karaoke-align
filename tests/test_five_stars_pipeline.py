@@ -8,10 +8,12 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import pickle
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -367,6 +369,374 @@ class FiveStarsPipelineTest(unittest.TestCase):
                 )
             self.assertIn("empty column score_beats", str(ctx.exception))
             self.assertFalse(out.exists())
+
+    def _local_derived(self, tmp: Path) -> tuple[Path, Path, dict]:
+        fx = make_fixture(tmp / "assets")
+        fsp.unpack_assets(fx["root"])
+        derived = tmp / "derived"
+        work = tmp / "work"
+        fsp.init_derived(
+            fx["manifest"], str(derived), staging_dir=tmp / "stage"
+        )
+        stems = fsp.load_stage_manifest(str(derived), "stems", work)
+        for tid, row in stems.items():
+            row["audio_uri"] = str(
+                fx["root"] / "audio" / row["maqam"] / f"{tid}.mp3"
+            )
+        fsp.save_stage_manifest(stems, str(derived), "stems", work)
+        return derived, work, fx
+
+    def test_separation_queue_runs_and_skips_verified_done(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            derived, work, _fx = self._local_derived(tmp)
+            stems = fsp.load_stage_manifest(str(derived), "stems", work)
+            ajam = stems["track-ajam"]
+            ajam_path = Path(ajam["artifact_uri"])
+            ajam_path.parent.mkdir(parents=True, exist_ok=True)
+            ajam_path.write_bytes(b"existing-flac")
+            ajam.update({
+                "status": "done",
+                "bytes": len(b"existing-flac"),
+                "sha256": fsp.sha256_bytes(b"existing-flac"),
+            })
+            fsp.save_stage_manifest(stems, str(derived), "stems", work)
+
+            calls = []
+
+            def fake_separator(source: Path, out_flac: Path, device: str):
+                calls.append((source.name, device))
+                out_flac.write_bytes(b"new-flac-bytes")
+                return out_flac
+
+            summary = fsp.run_separation_queue(
+                str(derived), device="cpu", work_dir=work,
+                separator=fake_separator, max_failures=1,
+            )
+            self.assertEqual(summary["exit_code"], 0)
+            self.assertEqual(summary["done"], 1)
+            self.assertEqual(summary["skipped"], 1)
+            self.assertEqual(summary["failed"], 0)
+            self.assertEqual(len(calls), 1)
+            rows = fsp.load_stage_manifest(str(derived), "stems", work)
+            hijaz = rows["track-hijaz"]
+            self.assertEqual(hijaz["status"], "done")
+            self.assertEqual(hijaz["bytes"], len(b"new-flac-bytes"))
+            self.assertEqual(
+                hijaz["sha256"], fsp.sha256_bytes(b"new-flac-bytes")
+            )
+            self.assertEqual(Path(hijaz["artifact_uri"]).read_bytes(),
+                             b"new-flac-bytes")
+            self.assertEqual(ajam_path.read_bytes(), b"existing-flac")
+            self.assertIn("separate_s", hijaz)
+            self.assertIn("upload_s", hijaz)
+
+            second = fsp.run_separation_queue(
+                str(derived), device="cpu", work_dir=work,
+                separator=fake_separator, max_failures=1,
+            )
+            self.assertEqual(second["done"], 0)
+            self.assertEqual(second["skipped"], 2)
+            self.assertEqual(len(calls), 1)
+
+    def test_separation_queue_reconciles_stale_rows_and_failures(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            derived, work, _fx = self._local_derived(tmp)
+            stems = fsp.load_stage_manifest(str(derived), "stems", work)
+            # One done row has the wrong object size; one is a stale running row.
+            stems["track-ajam"].update({
+                "status": "done", "bytes": 999, "sha256": "x",
+            })
+            stems["track-hijaz"]["status"] = "running"
+            fsp.save_stage_manifest(stems, str(derived), "stems", work)
+
+            def ok_separator(source: Path, out_flac: Path, device: str):
+                out_flac.write_bytes(b"fixed-flac")
+                return out_flac
+
+            summary = fsp.run_separation_queue(
+                str(derived), device="cpu", work_dir=work,
+                separator=ok_separator, max_failures=1,
+            )
+            self.assertEqual(summary["reconciled"]["marked_stale"], 1)
+            self.assertEqual(summary["reconciled"]["reset_running"], 1)
+            self.assertEqual(summary["done"], 2)
+
+            # A failing track becomes failed, then retries on the next run.
+            stems = fsp.load_stage_manifest(str(derived), "stems", work)
+            stems["track-ajam"]["status"] = "pending"
+            fsp.save_stage_manifest(stems, str(derived), "stems", work)
+
+            def fail_separator(source: Path, out_flac: Path, device: str):
+                raise RuntimeError("boom")
+
+            failed = fsp.run_separation_queue(
+                str(derived), device="cpu", work_dir=work,
+                separator=fail_separator, max_failures=1,
+            )
+            self.assertEqual(failed["exit_code"], 2)
+            self.assertEqual(failed["stopped"], "max_failures")
+            self.assertEqual(failed["failed"], 1)
+            rows = fsp.load_stage_manifest(str(derived), "stems", work)
+            self.assertEqual(rows["track-ajam"]["status"], "failed")
+            self.assertIn("boom", rows["track-ajam"]["error"])
+
+            retried = fsp.run_separation_queue(
+                str(derived), device="cpu", work_dir=work,
+                separator=ok_separator, max_failures=1,
+            )
+            self.assertEqual(retried["exit_code"], 0)
+            self.assertEqual(retried["done"], 1)
+
+    def _alignment_setup(self, tmp: Path) -> tuple[Path, Path]:
+        derived, work, _fx = self._local_derived(tmp)
+        stems = fsp.load_stage_manifest(str(derived), "stems", work)
+        for tid, row in stems.items():
+            stem_path = Path(row["artifact_uri"])
+            stem_path.parent.mkdir(parents=True, exist_ok=True)
+            data = f"stem-{tid}".encode()
+            stem_path.write_bytes(data)
+            row.update({
+                "status": "done",
+                "bytes": len(data),
+                "sha256": fsp.sha256_bytes(data),
+            })
+        fsp.save_stage_manifest(stems, str(derived), "stems", work)
+        return derived, work
+
+    def test_alignment_queue_runs_from_stem_and_records_qa(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            derived, work = self._alignment_setup(tmp)
+            seen = []
+
+            def fake_aligner(tid, stem_path, lyrics_path, out_dir, device):
+                seen.append((
+                    tid,
+                    Path(stem_path).read_bytes(),
+                    Path(lyrics_path).read_text(encoding="utf-8"),
+                    device,
+                ))
+                out_dir.mkdir(parents=True, exist_ok=True)
+                words = {
+                    "n_words_in": 2,
+                    "n_words_aligned": 2,
+                    "duration_s": 12.5,
+                    "qa": {
+                        "coverage": 1.0, "monotone_starts": True,
+                        "overlaps": 0, "zero_length_words": 0,
+                        "max_gap_s": 0.1, "word_dur_max_s": 1.0,
+                        "words_per_min": 20.0,
+                    },
+                    "energy": {"on_off_ratio": 2.0},
+                    "lead_silence_s": 0.5,
+                    "intro_violation": False,
+                    "line_mapping": "line",
+                    "warnings": [],
+                    "repeats": {"suspected_extra_rendition": 0},
+                }
+                paths = {
+                    "words_json": out_dir / "w.json",
+                    "srt": out_dir / "s.srt",
+                    "vtt": out_dir / "s.vtt",
+                }
+                paths["words_json"].write_text(
+                    json.dumps(words), encoding="utf-8"
+                )
+                paths["srt"].write_text("1\n00:00:00,000 --> 00:00:01,000\nx\n",
+                                        encoding="utf-8")
+                paths["vtt"].write_text("WEBVTT\n\n", encoding="utf-8")
+                return {k: str(v) for k, v in paths.items()}
+
+            summary = fsp.run_alignment_queue(
+                str(derived),
+                lyrics_by_id={
+                    "track-ajam": "line one\nline two",
+                    "track-hijaz": "another line",
+                },
+                device="cpu", work_dir=work, aligner=fake_aligner,
+                max_failures=1,
+            )
+            self.assertEqual(summary["exit_code"], 0)
+            self.assertEqual(summary["done"], 2)
+            self.assertEqual(summary["failed"], 0)
+            self.assertEqual(len(seen), 2)
+            ajam_seen = [s for s in seen if s[0] == "track-ajam"][0]
+            self.assertEqual(ajam_seen[1], b"stem-track-ajam")
+            self.assertEqual(ajam_seen[2], "line one\nline two")
+            self.assertEqual(ajam_seen[3], "cpu")
+
+            rows = fsp.load_stage_manifest(str(derived), "a1", work)
+            row = rows["track-ajam"]
+            self.assertEqual(row["status"], "done")
+            self.assertEqual(row["qa"]["n_words_in"], 2)
+            self.assertEqual(row["qa"]["coverage"], 1.0)
+            self.assertEqual(row["qa"]["on_off_ratio"], 2.0)
+            self.assertEqual(row["qa"]["suspected_extra_rendition"], 0)
+            self.assertIn("align_s", row)
+            self.assertIn("upload_s", row)
+            for key, name in (("words_json", "words.json"),
+                              ("srt", "song.srt"), ("vtt", "song.vtt")):
+                art = row["artifacts"][key]
+                self.assertEqual(Path(art["uri"]).name, name)
+                self.assertTrue(Path(art["uri"]).is_file())
+                self.assertEqual(art["bytes"], Path(art["uri"]).stat().st_size)
+                self.assertEqual(
+                    art["sha256"],
+                    fsp.sha256_file(Path(art["uri"])),
+                )
+            self.assertEqual(
+                row["sha256"],
+                fsp.sha256_file(Path(row["artifact_uri"])),
+            )
+
+            second = fsp.run_alignment_queue(
+                str(derived), lyrics_by_id={"track-ajam": "x"},
+                device="cpu", work_dir=work, aligner=fake_aligner,
+                max_failures=1,
+            )
+            self.assertEqual(second["done"], 0)
+            self.assertEqual(second["skipped"], 2)
+
+            # A done row whose SRT object disappears is redone by reconciliation.
+            srt_path = Path(rows["track-ajam"]["artifacts"]["srt"]["uri"])
+            srt_path.unlink()
+            third = fsp.run_alignment_queue(
+                str(derived), lyrics_by_id={
+                    "track-ajam": "line one\nline two",
+                    "track-hijaz": "another line",
+                },
+                device="cpu", work_dir=work, aligner=fake_aligner,
+                max_failures=1,
+            )
+            self.assertEqual(third["reconciled"]["marked_stale"], 1)
+            self.assertEqual(third["done"], 1)
+            self.assertEqual(third["skipped"], 1)
+
+    def test_alignment_queue_fails_without_verified_stem(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            derived, work = self._alignment_setup(tmp)
+            stems = fsp.load_stage_manifest(str(derived), "stems", work)
+            stems["track-ajam"]["status"] = "failed"
+            fsp.save_stage_manifest(stems, str(derived), "stems", work)
+
+            def unused_aligner(*args, **kwargs):  # noqa: ANN002, ANN003
+                raise AssertionError("aligner should not run without stem")
+
+            summary = fsp.run_alignment_queue(
+                str(derived), lyrics_by_id={"track-ajam": "x"},
+                limit=1, device="cpu", work_dir=work,
+                aligner=unused_aligner, max_failures=1,
+            )
+            self.assertEqual(summary["failed"], 1)
+            rows = fsp.load_stage_manifest(str(derived), "a1", work)
+            self.assertEqual(rows["track-ajam"]["status"], "failed")
+            self.assertIn("stems.jsonl", rows["track-ajam"]["error"])
+
+    def test_sync_scratch_one_way_skips_tmp_part_and_logs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            local = tmp / "local"
+            derived = tmp / "derived"
+            valid = [
+                "scratch_stems_delete_after_alignment/htdemucs-v1/t1/vocals.flac",
+                "a1/t1/words.json",
+            ]
+            ignored = [
+                "a1/t1/words.json.tmp",
+                "a1/t1/song.srt.part",
+                "a1/t1/run.log",
+                "other/file.txt",
+            ]
+            for rel in valid + ignored:
+                p = local / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(rel.encode())
+            first = fsp.sync_scratch_once(local, str(derived))
+            self.assertEqual(len(first["copied"]), 2)
+            self.assertEqual(len(first["skipped"]), 0)
+            self.assertEqual(len(first["ignored"]), 4)
+            for rel in valid:
+                self.assertEqual((derived / rel).read_bytes(), rel.encode())
+            for rel in ignored:
+                self.assertFalse((derived / rel).exists())
+            self.assertFalse((derived / "manifests").exists())
+            second = fsp.sync_scratch_once(local, str(derived))
+            self.assertEqual(len(second["copied"]), 0)
+            self.assertEqual(len(second["skipped"]), 2)
+
+    def test_launch_detached_writes_pid_log_and_exit_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            res = fsp.launch_detached(
+                "demo", [
+                    sys.executable, "-c",
+                    "print('hello'); import sys; sys.exit(0)",
+                ],
+                run_dir=tmp / "run", log_dir=tmp / "logs",
+            )
+            exit_path = Path(res["exit_file"])
+            deadline = time.time() + 5
+            while not exit_path.exists() and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertTrue(exit_path.is_file())
+            self.assertEqual(exit_path.read_text(encoding="utf-8").strip(), "0")
+            log_text = Path(res["log"]).read_text(encoding="utf-8")
+            self.assertIn("hello", log_text)
+            self.assertIn("EXIT=0", log_text)
+            self.assertEqual(
+                int(Path(res["pid_file"]).read_text(encoding="utf-8").strip()),
+                res["pid"],
+            )
+            fail = fsp.launch_detached(
+                "fail", [
+                    sys.executable, "-c",
+                    "import sys; print('bad'); sys.exit(3)",
+                ],
+                run_dir=tmp / "run", log_dir=tmp / "logs",
+            )
+            fail_exit = Path(fail["exit_file"])
+            deadline = time.time() + 5
+            while not fail_exit.exists() and time.time() < deadline:
+                time.sleep(0.05)
+            self.assertEqual(
+                fail_exit.read_text(encoding="utf-8").strip(), "3"
+            )
+            self.assertIn(
+                "EXIT=3", Path(fail["log"]).read_text(encoding="utf-8")
+            )
+
+    def test_pipeline_status_reports_pid_log_tail_and_counts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            derived, work, fx = self._local_derived(tmp)
+            stems = fsp.load_stage_manifest(str(derived), "stems", work)
+            stems["track-ajam"]["status"] = "failed"
+            fsp.save_stage_manifest(stems, str(derived), "stems", work)
+            run_dir = tmp / "run"
+            log_dir = tmp / "logs"
+            run_dir.mkdir()
+            log_dir.mkdir()
+            (run_dir / "separate.pid").write_text(
+                f"{os.getpid()}\n", encoding="utf-8"
+            )
+            log_path = log_dir / "separate-20261215-000000.log"
+            log_path.write_text("line1\nline2\nEXIT=0\n", encoding="utf-8")
+            status = fsp.pipeline_status(
+                str(derived), work_dir=work, run_dir=run_dir,
+                log_dir=log_dir, log_lines=2,
+            )
+            self.assertTrue(status["stages"]["separate"]["active"])
+            self.assertEqual(status["stages"]["separate"]["pid"], os.getpid())
+            self.assertEqual(status["stages"]["separate"]["log_tail"],
+                             ["line2", "EXIT=0"])
+            self.assertEqual(status["manifests"]["stems"]["total"], 2)
+            self.assertEqual(status["manifests"]["stems"]["failed"], 1)
+            self.assertEqual(status["manifests"]["stems"]["pending"], 1)
+            self.assertEqual(status["manifests"]["a1"]["pending"], 2)
+            self.assertTrue(status["manifests"]["a1"]["present"])
 
     def test_cli_unpack_and_verify_fixture(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -76,5 +76,35 @@ committed).
 
 QA: every track has non-empty data in all timing columns; every parsed time is
 inside `[0, duration_s]` with a 0.05 s tolerance; every ranged pair has
-`start < end`; chord, section, key and note labels/pitches parse. Next:
-workstream 3, resumable queues and tests.
+`start < end`; chord, section, key and note labels/pitches parse.
+
+## Workstream 3 — resumable workers and tests (2026-12-15)
+
+Checkpoint: `enrich-workers-done`.
+
+Implemented in `scripts/five_stars_pipeline.py`:
+
+- `separate` — one-track-at-a-time Demucs queue with `--device`, `--limit`,
+  `--max-minutes`, `--max-failures`, and `--force`. Fetches the source MP3,
+  checks `audio_sha256`, converts vocals to final FLAC, uploads and verifies
+  size/MD5 before marking the row done, then uploads `stems.jsonl` last.
+- `align` — reads verified vocal stems from the scratch prefix, verifies the
+  stem hash/size against `stems.jsonl`, writes a temporary plain lyric file,
+  runs `a1_align_run.py --skip-separation --no-player` with the pinned model
+  lock, seals and verifies `words.json`/`song.srt`/`song.vtt`, records core QA
+  and repeat-gate fields, and updates `a1.jsonl` last.
+- Startup reconciliation resets stale `running` rows and turns `done` rows with
+  missing, wrong-size, or hash-mismatched objects back into `pending`; failed
+  rows are retried on the next run.
+- `launch` starts a stage detached in a new session and writes
+  `work/run/<stage>.pid`, `work/logs/<stage>-<timestamp>.log`, and
+  `work/run/<stage>.exit` with an `EXIT=<code>` log line.
+- `status` shows active PIDs, last log lines, and pending/running/done/failed
+  counts from both manifests.
+- `sync-scratch` is an optional one-way sweep of sealed local artifacts to GCS;
+  it ignores `.tmp`/`.part`/log files, never deletes, and never touches the
+  manifests.
+
+Tests use tiny fake files with no models or audio. Tests: `make check` — 47
+passed; docs check — 201 local links, 0 problems. Next: workstream 4, one-track
+GPU pilot.

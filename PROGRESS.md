@@ -4,9 +4,9 @@
 **Branch:** `feat/five-stars-enrichment`
 **Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
 **Release tag:** `v0.3.0` (after merge to `main`)
-**Last item:** workstream 2 — symbolic metadata attached to `/content/177_abc_lyrics_dataset_enriched.pkl` (checkpoint `enrich-symbolic-done`)
-**Next item:** workstream 3 — implement resumable `separate` and `align` queues, status, and tests
-**Test:** `make check` — 40 passed; docs check — 201 local links, 0 problems
+**Last item:** workstream 3 — resumable `separate`/`align` queues, detached launcher, sync helper, status, and tests (checkpoint `enrich-workers-done`)
+**Next item:** workstream 4 — one-track GPU pilot (separate, upload, align from saved stem, resume-skip check)
+**Test:** `make check` — 47 passed; docs check — 201 local links, 0 problems
 **Open decision:** none.
 
 Plan (active): [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md)
@@ -117,3 +117,8 @@ the `derived/` manifests and local PID/log/exit files, then continue at
   times are in bounds, all ranged pairs have `start < end`, and the source
   pickle hash is unchanged. Updated the metadata-only report; tagged
   `enrich-symbolic-done`. Tests: 40 passed; docs check: 201 links, 0 problems.
+- **2026-12-15 — workstream 3.** Added `separate`, `align`, `sync-scratch`,
+  `status`, and `launch` to `scripts/five_stars_pipeline.py`; added fake-file
+  tests for reconciliation, skip/resume, QA capture, launch PID/log/exit files,
+  status counts, and one-way sync filtering. Tests: 47 passed; docs check:
+  201 links, 0 problems. Tagged `enrich-workers-done`.

@@ -14,14 +14,16 @@ Commands implemented:
     init-derived     create the derived layout, scratch README and pending manifests
     bootstrap        fetch + unpack + verify + init-derived
     attach-symbolic  parse .lab timing sidecars into the enriched pickle
+    separate         resumable Demucs vocal-stem queue (one track at a time)
+    align            resumable A1 alignment queue from saved vocal stems
+    sync-scratch     optional one-way local sealed-file sweep to GCS
+    status           active PID, log tail, and manifest counts
+    launch           start a queue detached with PID/log/exit files
 
 The symbolic columns are compact JSON-friendly lists.  Ranged labels use
 ``[start_s, end_s, label]``; beats use ``[time_s, beat_in_bar,
 beats_per_bar, beat_unit]``; melody notes use ``[start_s, end_s, midi_pitch]``;
 downbeats are a list of ``time_s`` floats.
-
-Later workstreams add the resumable ``separate`` / ``align`` queues, the
-one-way scratch sync helper, ``status``, and final export.
 
 Examples
 --------
@@ -35,17 +37,20 @@ Examples
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import math
 import os
 import pickle
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -56,6 +61,9 @@ DEFAULT_GCS_BASE = (
 DEFAULT_ASSETS_ROOT = Path("/content/five_stars_assets")
 DEFAULT_PICKLE = Path("/content/177_abc_lyrics_dataset.pkl")
 DEFAULT_STAGING_DIR = Path("work/five_stars/derived")
+DEFAULT_WORK_DIR = Path("work/five_stars")
+DEFAULT_DERIVED_ROOT = f"{DEFAULT_GCS_BASE.rstrip('/')}/derived"
+DEFAULT_ENRICHED_PICKLE = Path("/content/177_abc_lyrics_dataset_enriched.pkl")
 DEFAULT_EXPECTED_TRACKS = 177
 MAQAMS = ("Ajam", "Hijaz", "Kurd", "Nahawand")
 REQUIRED_SIDECARS = (
@@ -1033,6 +1041,919 @@ def init_derived(
     return result
 
 
+# --- GCS helpers, manifests, reconciliation --------------------------------
+
+def md5_b64_file(path: Path) -> str:
+    h = hashlib.md5()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return base64.b64encode(h.digest()).decode("ascii")
+
+
+def gcs_glob_escape(uri: str) -> str:
+    return uri.replace("[", "[[]").replace("*", "[*]").replace("?", "[?]")
+
+
+def object_metadata(uri: str) -> dict | None:
+    """Return size and MD5 (base64) for a GCS/local object, or None."""
+    if is_gcs(uri):
+        proc = subprocess.run(
+            ["gcloud", "storage", "ls", "--json", uri],
+            capture_output=True, text=True,
+        )
+        if proc.returncode != 0 or not proc.stdout.strip():
+            return None
+        try:
+            items = json.loads(proc.stdout)
+        except json.JSONDecodeError:
+            return None
+        if not items:
+            return None
+        meta = items[0].get("metadata") or {}
+        size = meta.get("size")
+        try:
+            size = int(size)
+        except (TypeError, ValueError):
+            return None
+        return {"uri": uri, "size": size, "md5": meta.get("md5Hash")}
+    path = Path(uri)
+    if not path.is_file():
+        return None
+    return {
+        "uri": uri,
+        "size": path.stat().st_size,
+        "md5": md5_b64_file(path),
+        "sha256": sha256_file(path),
+    }
+
+
+def fetch_uri(uri: str, dst: Path) -> None:
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".part")
+    tmp.unlink(missing_ok=True)
+    if is_gcs(uri):
+        run_cmd(["gcloud", "storage", "cp", gcs_glob_escape(uri), str(tmp)])
+    else:
+        shutil.copy2(uri, tmp)
+    tmp.replace(dst)
+
+
+def publish_file_verified(local_path: Path, target_uri: str) -> dict:
+    """Copy a finished local file to target and verify bytes/hash there."""
+    src = Path(local_path)
+    if not src.is_file():
+        raise FileNotFoundError(f"artifact to publish missing: {src}")
+    size = src.stat().st_size
+    digest = sha256_file(src)
+    local_md5 = md5_b64_file(src)
+    if is_gcs(target_uri):
+        run_cmd(["gcloud", "storage", "cp", str(src), target_uri])
+        info = object_metadata(target_uri)
+        if info is None:
+            raise RuntimeError(f"upload verify failed: missing {target_uri}")
+        if info["size"] != size:
+            raise RuntimeError(
+                f"upload verify failed for {target_uri}: size "
+                f"{info['size']} != {size}"
+            )
+        if info.get("md5"):
+            if info["md5"] != local_md5:
+                raise RuntimeError(
+                    f"upload verify failed for {target_uri}: md5 mismatch"
+                )
+        elif sha256_bytes(gcs_read_bytes(target_uri)) != digest:
+            raise RuntimeError(
+                f"upload verify failed for {target_uri}: sha256 mismatch"
+            )
+    else:
+        dst = Path(target_uri)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dst.with_name(dst.name + ".part")
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, dst)
+        if dst.stat().st_size != size or sha256_file(dst) != digest:
+            raise RuntimeError(f"write verify failed for {dst}")
+    return {"uri": target_uri, "bytes": size, "sha256": digest}
+
+
+def stage_manifest_target(derived_root: str, stage: str) -> str:
+    rel = STEMS_MANIFEST if stage == "stems" else A1_MANIFEST
+    return derived_path(derived_root, rel)
+
+
+def stage_manifest_local_path(derived_root: str, stage: str,
+                              work_dir: Path) -> Path:
+    target = stage_manifest_target(derived_root, stage)
+    if is_gcs(target):
+        return Path(work_dir) / "manifests" / f"{stage}.jsonl"
+    return Path(target)
+
+
+def load_stage_manifest(derived_root: str, stage: str,
+                        work_dir: Path) -> dict[str, dict]:
+    target = stage_manifest_target(derived_root, stage)
+    local = stage_manifest_local_path(derived_root, stage, work_dir)
+    if is_gcs(target):
+        if not gcs_exists(target):
+            raise FileNotFoundError(f"stage manifest missing on GCS: {target}")
+        write_atomic_bytes(local, gcs_read_bytes(target))
+    rows = load_manifest_rows(local)
+    return {row["track_id"]: row for row in rows}
+
+
+def save_stage_manifest(rows: dict[str, dict], derived_root: str, stage: str,
+                        work_dir: Path) -> None:
+    target = stage_manifest_target(derived_root, stage)
+    payload = manifest_bytes(list(rows.values()))
+    local = stage_manifest_local_path(derived_root, stage, work_dir)
+    write_atomic_bytes(local, payload)
+    if is_gcs(target):
+        run_cmd(["gcloud", "storage", "cp", str(local), target])
+        info = object_metadata(target)
+        if info is None or info["size"] != len(payload):
+            raise RuntimeError(f"manifest upload verify failed: {target}")
+
+
+def _row_artifacts(row: dict, stage: str) -> list[dict]:
+    if stage == "stems":
+        return [{
+            "uri": row.get("artifact_uri"),
+            "bytes": row.get("bytes"),
+            "sha256": row.get("sha256"),
+        }]
+    arts = row.get("artifacts") or {}
+    out = []
+    for key in ("words_json", "srt", "vtt"):
+        art = arts.get(key) or {}
+        out.append({
+            "uri": art.get("uri"),
+            "bytes": art.get("bytes"),
+            "sha256": art.get("sha256"),
+        })
+    return out
+
+
+def reconcile_stage_manifest(rows: dict[str, dict], stage: str,
+                             now: str | None = None) -> dict:
+    """Reset stale running rows and redo done rows with bad/missing objects."""
+    now = now or utc_now()
+    stats = {"reset_running": 0, "marked_stale": 0, "verified_done": 0}
+    for row in rows.values():
+        status = row.get("status")
+        if status == "running":
+            row["status"] = "pending"
+            row["updated_at"] = now
+            row["started_at"] = None
+            row["error"] = "stale running row reset on startup"
+            stats["reset_running"] += 1
+        elif status == "done":
+            reason = None
+            for art in _row_artifacts(row, stage):
+                uri = art.get("uri")
+                expected_bytes = art.get("bytes")
+                if not uri or expected_bytes is None:
+                    reason = "missing artifact metadata"
+                    break
+                info = object_metadata(uri)
+                if info is None:
+                    reason = f"missing object {uri}"
+                    break
+                if info["size"] != expected_bytes:
+                    reason = (
+                        f"size {info['size']} != {expected_bytes} for {uri}"
+                    )
+                    break
+                if art.get("sha256") and info.get("sha256") and (
+                    info["sha256"] != art["sha256"]
+                ):
+                    reason = f"sha256 mismatch for {uri}"
+                    break
+            if reason:
+                row["status"] = "pending"
+                row["updated_at"] = now
+                row["started_at"] = None
+                row["finished_at"] = None
+                row["bytes"] = None
+                row["sha256"] = None
+                row["error"] = f"stale: {reason}"
+                if stage == "a1":
+                    for art in (row.get("artifacts") or {}).values():
+                        art["bytes"] = None
+                        art["sha256"] = None
+                stats["marked_stale"] += 1
+            else:
+                stats["verified_done"] += 1
+    return stats
+
+
+def manifest_status_counts(rows: dict[str, dict]) -> dict:
+    counts = {"total": len(rows), "pending": 0, "running": 0,
+              "done": 0, "failed": 0}
+    for row in rows.values():
+        status = row.get("status", "pending")
+        if status not in counts:
+            counts[status] = 0
+        counts[status] += 1
+    return counts
+
+
+def _default_device() -> str:
+    try:
+        import torch
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    except Exception:  # noqa: BLE001
+        return "cpu"
+
+
+def _temp_root(work_dir: Path) -> Path:
+    root = Path(work_dir) / "tmp"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+# --- separation queue ------------------------------------------------------
+
+def separate_with_demucs(source: Path, out_flac: Path, device: str,
+                         *, model: str = "htdemucs", shifts: int = 1,
+                         overlap: float = 0.25,
+                         segment: int | None = None) -> Path:
+    """Run Demucs two-stem separation and convert vocals to PCM_16 FLAC."""
+    source = Path(source)
+    out_flac = Path(out_flac)
+    demucs_dir = out_flac.parent / "demucs"
+    cmd = [
+        sys.executable, "-m", "demucs", "--two-stems=vocals",
+        "-n", model, "-d", device, "--shifts", str(shifts),
+        "--overlap", str(overlap), "-o", str(demucs_dir),
+    ]
+    if segment:
+        cmd += ["--segment", str(segment)]
+    cmd.append(str(source))
+    print("+", " ".join(cmd), flush=True)
+    subprocess.run(cmd, check=True)
+    vocals_wav = demucs_dir / model / source.stem / "vocals.wav"
+    if not vocals_wav.is_file():
+        raise FileNotFoundError(f"Demucs did not write {vocals_wav}")
+    import numpy as np
+    import soundfile as sf
+
+    data, sr = sf.read(str(vocals_wav), always_2d=True, dtype="int16")
+    if not len(data):
+        raise ValueError("demucs produced an empty vocal stem")
+    rms = float(np.sqrt(np.mean(np.square(data.astype("float32") / 32768.0))))
+    if not math.isfinite(rms) or rms < 1e-6:
+        raise ValueError(f"demucs vocal stem is silent (rms={rms})")
+    out_flac.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out_flac.with_name(out_flac.name + ".tmp")
+    sf.write(str(tmp), data, sr, format="FLAC", subtype="PCM_16")
+    tmp.replace(out_flac)
+    return out_flac
+
+
+def run_separation_queue(
+    derived_root: str = DEFAULT_DERIVED_ROOT,
+    *,
+    device: str | None = None,
+    limit: int | None = None,
+    max_minutes: float = 0.0,
+    max_failures: int = 5,
+    force: bool = False,
+    dry_run: bool = False,
+    work_dir: Path = DEFAULT_WORK_DIR,
+    separator=None,
+) -> dict:
+    """Process the resumable separation queue one track at a time."""
+    device = device or _default_device()
+    work_dir = Path(work_dir)
+    separator = separator or separate_with_demucs
+    rows = load_stage_manifest(derived_root, "stems", work_dir)
+    recon = reconcile_stage_manifest(rows, "stems")
+    if recon["reset_running"] or recon["marked_stale"]:
+        save_stage_manifest(rows, derived_root, "stems", work_dir)
+
+    ordered = [rows[k] for k in sorted(rows)]
+    if limit:
+        ordered = ordered[:limit]
+    started = time.monotonic()
+    deadline = started + max_minutes * 60 if max_minutes else None
+    done = skipped = failed = 0
+    consecutive_failures = 0
+    stopped = None
+    log_entries = []
+
+    for i, row in enumerate(ordered, 1):
+        tid = row["track_id"]
+        if deadline and time.monotonic() >= deadline:
+            stopped = "time_budget"
+            print(f"[sep] time budget reached after {i-1}/{len(ordered)}")
+            break
+        if row.get("status") == "done" and not force:
+            skipped += 1
+            print(f"[sep] {i}/{len(ordered)} skip verified done: {tid}",
+                  flush=True)
+            continue
+        if dry_run:
+            print(f"[sep] {i}/{len(ordered)} would separate: {tid}")
+            continue
+        now = utc_now()
+        row.update({
+            "status": "running",
+            "started_at": now,
+            "updated_at": now,
+            "finished_at": None,
+            "error": None,
+        })
+        save_stage_manifest(rows, derived_root, "stems", work_dir)
+        tmp = Path(tempfile.mkdtemp(prefix=f"sep-{tid[:8]}-",
+                                    dir=str(_temp_root(work_dir))))
+        try:
+            source = tmp / "source.mp3"
+            fetch_uri(row["audio_uri"], source)
+            actual_sha = sha256_file(source)
+            if row.get("audio_sha256") and actual_sha != row["audio_sha256"]:
+                raise ValueError(
+                    f"source audio sha256 mismatch: {actual_sha} != "
+                    f"{row['audio_sha256']}"
+                )
+            vocals = tmp / "vocals.flac"
+            t0 = time.monotonic()
+            result = separator(source, vocals, device)
+            sep_s = round(time.monotonic() - t0, 3)
+            if result is not None:
+                vocals = Path(result)
+            if not vocals.is_file() or vocals.stat().st_size == 0:
+                raise ValueError("separator produced no non-empty vocal FLAC")
+            t1 = time.monotonic()
+            meta = publish_file_verified(vocals, row["artifact_uri"])
+            upload_s = round(time.monotonic() - t1, 3)
+            now = utc_now()
+            row.update({
+                "status": "done",
+                "bytes": meta["bytes"],
+                "sha256": meta["sha256"],
+                "finished_at": now,
+                "updated_at": now,
+                "error": None,
+                "separate_s": sep_s,
+                "upload_s": upload_s,
+                "device": device,
+                "model": "htdemucs",
+            })
+            save_stage_manifest(rows, derived_root, "stems", work_dir)
+            done += 1
+            consecutive_failures = 0
+            msg = (f"[sep] {i}/{len(ordered)} done {tid} "
+                   f"bytes={meta['bytes']} sep={sep_s}s upload={upload_s}s")
+            print(msg, flush=True)
+            log_entries.append(msg)
+        except Exception as exc:  # noqa: BLE001 - per-track isolation
+            now = utc_now()
+            row.update({
+                "status": "failed",
+                "bytes": None,
+                "sha256": None,
+                "updated_at": now,
+                "finished_at": now,
+                "error": f"{type(exc).__name__}: {exc}",
+            })
+            try:
+                save_stage_manifest(rows, derived_root, "stems", work_dir)
+            except Exception as save_exc:  # noqa: BLE001
+                print(f"[fatal] cannot save stems manifest: {save_exc}",
+                      file=sys.stderr)
+                return {
+                    "stage": "separate", "exit_code": 2,
+                    "error": f"manifest save failed: {save_exc}",
+                }
+            failed += 1
+            consecutive_failures += 1
+            print(f"[sep] {i}/{len(ordered)} FAILED {tid}: {exc}",
+                  file=sys.stderr, flush=True)
+            log_entries.append(f"FAILED {tid}: {exc}")
+            if max_failures and consecutive_failures >= max_failures:
+                stopped = "max_failures"
+                print(f"[sep] {consecutive_failures} consecutive failures; "
+                      "stopping", file=sys.stderr, flush=True)
+                break
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    elapsed = round(time.monotonic() - started, 3)
+    exit_code = 2 if stopped == "max_failures" else (1 if failed else 0)
+    return {
+        "stage": "separate",
+        "selected": len(ordered),
+        "done": done,
+        "skipped": skipped,
+        "failed": failed,
+        "reconciled": recon,
+        "elapsed_s": elapsed,
+        "stopped": stopped,
+        "exit_code": exit_code,
+        "manifest": stage_manifest_target(derived_root, "stems"),
+        "log": log_entries,
+    }
+
+
+# --- alignment queue -------------------------------------------------------
+
+def default_model_for_repo(repo: Path) -> str:
+    models_file = Path(repo) / "bench" / "models.txt"
+    if models_file.is_file():
+        for line in models_file.read_text(encoding="utf-8").splitlines():
+            model = line.split("#", 1)[0].strip()
+            if model:
+                return model
+    return "akbargherbal/wav2vec2-large-xlsr-53-arabic"
+
+
+def load_plain_lyrics(pickle_path: Path) -> dict[str, str]:
+    records = load_pickle_records(Path(pickle_path))
+    return {
+        str(r["track_id"]): (r.get("plain") or "")
+        for r in records if r.get("track_id")
+    }
+
+
+def run_a1_aligner(
+    track_id: str, stem_path: Path, lyrics_path: Path, out_dir: Path,
+    device: str, *, model: str | None = None,
+    lock_path: Path | None = None, repo_root: Path | None = None,
+) -> dict:
+    """Run scripts/a1_align_run.py on one saved vocal stem."""
+    repo = Path(repo_root) if repo_root else Path(__file__).resolve().parents[1]
+    model = model or default_model_for_repo(repo)
+    lock = Path(lock_path) if lock_path else repo / "bench" / "models.lock"
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    songs_file = out_dir / "songs.json"
+    songs_file.write_text(json.dumps([{
+        "name": track_id,
+        "audio": str(Path(stem_path).resolve()),
+        "caption": str(Path(lyrics_path).resolve()),
+        "stems_dir": str(Path(stem_path).resolve()),
+    }], ensure_ascii=False), encoding="utf-8")
+    a1_out = out_dir / "a1"
+    cmd = [
+        sys.executable, "-u", str(repo / "scripts" / "a1_align_run.py"),
+        "--songs", str(songs_file), "--data-dir", str(out_dir),
+        "--out", str(a1_out), "--skip-separation", "--no-player",
+        "--device", device, "--model", model,
+    ]
+    if lock.is_file():
+        cmd += ["--lock", str(lock)]
+    print("+", " ".join(cmd), flush=True)
+    proc = subprocess.run(cmd)
+    if proc.returncode != 0:
+        raise RuntimeError(f"A1 exited with code {proc.returncode}")
+    base = a1_out / track_id
+    paths = {
+        "words_json": base.with_name(base.name + ".words.json"),
+        "srt": base.with_name(base.name + ".srt"),
+        "vtt": base.with_name(base.name + ".vtt"),
+    }
+    missing = [str(p) for p in paths.values() if not p.is_file()]
+    if missing:
+        raise FileNotFoundError(f"A1 outputs missing: {', '.join(missing)}")
+    return {key: str(path) for key, path in paths.items()}
+
+
+def extract_alignment_qa(record: dict) -> dict:
+    qa = dict(record.get("qa") or {})
+    repeats = record.get("repeats") or {}
+    energy = record.get("energy") or {}
+    return {
+        "n_words_in": record.get("n_words_in"),
+        "n_words_aligned": record.get("n_words_aligned"),
+        "duration_s": record.get("duration_s"),
+        "coverage": qa.get("coverage"),
+        "monotone_starts": qa.get("monotone_starts"),
+        "overlaps": qa.get("overlaps"),
+        "zero_length_words": qa.get("zero_length_words"),
+        "max_gap_s": qa.get("max_gap_s"),
+        "word_dur_max_s": qa.get("word_dur_max_s"),
+        "words_per_min": qa.get("words_per_min"),
+        "on_off_ratio": energy.get("on_off_ratio"),
+        "lead_silence_s": record.get("lead_silence_s"),
+        "intro_violation": record.get("intro_violation"),
+        "line_mapping": record.get("line_mapping"),
+        "warnings": record.get("warnings", []),
+        "suspected_extra_rendition": repeats.get("suspected_extra_rendition"),
+        "repeat_gate_skipped": repeats.get("skipped"),
+    }
+
+
+def run_alignment_queue(
+    derived_root: str = DEFAULT_DERIVED_ROOT,
+    *,
+    pickle_path: Path = DEFAULT_ENRICHED_PICKLE,
+    lyrics_by_id: dict[str, str] | None = None,
+    device: str | None = None,
+    limit: int | None = None,
+    max_minutes: float = 0.0,
+    max_failures: int = 5,
+    force: bool = False,
+    dry_run: bool = False,
+    work_dir: Path = DEFAULT_WORK_DIR,
+    aligner=None,
+    model: str | None = None,
+    lock_path: Path | None = None,
+    repo_root: Path | None = None,
+) -> dict:
+    """Process the resumable alignment queue from verified vocal stems."""
+    device = device or _default_device()
+    work_dir = Path(work_dir)
+    rows = load_stage_manifest(derived_root, "a1", work_dir)
+    stems_rows = load_stage_manifest(derived_root, "stems", work_dir)
+    recon = reconcile_stage_manifest(rows, "a1")
+    if recon["reset_running"] or recon["marked_stale"]:
+        save_stage_manifest(rows, derived_root, "a1", work_dir)
+    lyrics = lyrics_by_id if lyrics_by_id is not None else load_plain_lyrics(
+        pickle_path
+    )
+
+    if aligner is None:
+        def aligner(tid, stem, lyrics_file, out_dir, dev):
+            return run_a1_aligner(
+                tid, stem, lyrics_file, out_dir, dev, model=model,
+                lock_path=lock_path, repo_root=repo_root,
+            )
+
+    ordered = [rows[k] for k in sorted(rows)]
+    if limit:
+        ordered = ordered[:limit]
+    started = time.monotonic()
+    deadline = started + max_minutes * 60 if max_minutes else None
+    done = skipped = failed = 0
+    consecutive_failures = 0
+    stopped = None
+    log_entries = []
+    file_map = {
+        "words_json": "words.json",
+        "srt": "song.srt",
+        "vtt": "song.vtt",
+    }
+
+    for i, row in enumerate(ordered, 1):
+        tid = row["track_id"]
+        if deadline and time.monotonic() >= deadline:
+            stopped = "time_budget"
+            print(f"[align] time budget reached after {i-1}/{len(ordered)}")
+            break
+        if row.get("status") == "done" and not force:
+            skipped += 1
+            print(f"[align] {i}/{len(ordered)} skip verified done: {tid}",
+                  flush=True)
+            continue
+        if dry_run:
+            print(f"[align] {i}/{len(ordered)} would align: {tid}")
+            continue
+        now = utc_now()
+        row.update({
+            "status": "running",
+            "started_at": now,
+            "updated_at": now,
+            "finished_at": None,
+            "error": None,
+        })
+        save_stage_manifest(rows, derived_root, "a1", work_dir)
+        tmp = Path(tempfile.mkdtemp(prefix=f"align-{tid[:8]}-",
+                                    dir=str(_temp_root(work_dir))))
+        try:
+            stem_row = stems_rows.get(tid)
+            if not stem_row or stem_row.get("status") != "done":
+                raise ValueError("vocal stem is not verified done in stems.jsonl")
+            stem_uri = stem_row.get("artifact_uri")
+            if not stem_uri:
+                raise ValueError("stems manifest row has no artifact_uri")
+            stem_path = tmp / "vocals.flac"
+            fetch_uri(stem_uri, stem_path)
+            if stem_row.get("bytes") is not None and (
+                stem_path.stat().st_size != stem_row["bytes"]
+            ):
+                raise ValueError(
+                    f"stem size {stem_path.stat().st_size} != "
+                    f"{stem_row['bytes']}"
+                )
+            if stem_row.get("sha256") and (
+                sha256_file(stem_path) != stem_row["sha256"]
+            ):
+                raise ValueError("stem sha256 mismatch")
+
+            text = lyrics.get(tid)
+            if not text:
+                raise ValueError("missing plain lyrics for track")
+            lyrics_path = tmp / "lyrics.txt"
+            write_atomic_text(lyrics_path, text)
+
+            out_dir = tmp / "out"
+            t0 = time.monotonic()
+            out_paths = aligner(tid, stem_path, lyrics_path, out_dir, device)
+            align_s = round(time.monotonic() - t0, 3)
+            if not isinstance(out_paths, dict):
+                raise ValueError("aligner did not return an output map")
+            missing = [k for k in file_map if not out_paths.get(k)]
+            if missing:
+                raise ValueError(f"aligner missing outputs: {', '.join(missing)}")
+
+            sealed_dir = tmp / "sealed"
+            sealed: dict[str, Path] = {}
+            for key, final_name in file_map.items():
+                src = Path(out_paths[key])
+                if not src.is_file() or src.stat().st_size == 0:
+                    raise ValueError(f"aligner output missing/empty: {src}")
+                dst = sealed_dir / final_name
+                write_atomic_bytes(dst, src.read_bytes())
+                sealed[key] = dst
+
+            record = json.loads(
+                sealed["words_json"].read_text(encoding="utf-8")
+            )
+            qa = extract_alignment_qa(record)
+
+            t1 = time.monotonic()
+            artifacts = row.get("artifacts")
+            if not isinstance(artifacts, dict):
+                raise ValueError("alignment manifest row has no artifacts map")
+            uploaded = {}
+            for key, dst in sealed.items():
+                art = artifacts.get(key)
+                if not isinstance(art, dict) or not art.get("uri"):
+                    raise ValueError(f"alignment manifest missing URI for {key}")
+                uploaded[key] = publish_file_verified(dst, art["uri"])
+            upload_s = round(time.monotonic() - t1, 3)
+
+            for key, meta in uploaded.items():
+                artifacts[key]["bytes"] = meta["bytes"]
+                artifacts[key]["sha256"] = meta["sha256"]
+            now = utc_now()
+            row.update({
+                "status": "done",
+                "bytes": uploaded["words_json"]["bytes"],
+                "sha256": uploaded["words_json"]["sha256"],
+                "finished_at": now,
+                "updated_at": now,
+                "error": None,
+                "align_s": align_s,
+                "upload_s": upload_s,
+                "device": device,
+                "model": model or default_model_for_repo(
+                    Path(repo_root) if repo_root
+                    else Path(__file__).resolve().parents[1]
+                ),
+                "qa": qa,
+            })
+            save_stage_manifest(rows, derived_root, "a1", work_dir)
+            done += 1
+            consecutive_failures = 0
+            msg = (
+                f"[align] {i}/{len(ordered)} done {tid} "
+                f"align={align_s}s upload={upload_s}s "
+                f"words={qa.get('n_words_aligned')}/{qa.get('n_words_in')} "
+                f"repeat={qa.get('suspected_extra_rendition')}"
+            )
+            print(msg, flush=True)
+            log_entries.append(msg)
+        except Exception as exc:  # noqa: BLE001 - per-track isolation
+            now = utc_now()
+            row.update({
+                "status": "failed",
+                "bytes": None,
+                "sha256": None,
+                "updated_at": now,
+                "finished_at": now,
+                "error": f"{type(exc).__name__}: {exc}",
+            })
+            if isinstance(row.get("artifacts"), dict):
+                for art in row["artifacts"].values():
+                    if isinstance(art, dict):
+                        art["bytes"] = None
+                        art["sha256"] = None
+            try:
+                save_stage_manifest(rows, derived_root, "a1", work_dir)
+            except Exception as save_exc:  # noqa: BLE001
+                print(f"[fatal] cannot save a1 manifest: {save_exc}",
+                      file=sys.stderr)
+                return {
+                    "stage": "align", "exit_code": 2,
+                    "error": f"manifest save failed: {save_exc}",
+                }
+            failed += 1
+            consecutive_failures += 1
+            print(f"[align] {i}/{len(ordered)} FAILED {tid}: {exc}",
+                  file=sys.stderr, flush=True)
+            log_entries.append(f"FAILED {tid}: {exc}")
+            if max_failures and consecutive_failures >= max_failures:
+                stopped = "max_failures"
+                print(f"[align] {consecutive_failures} consecutive failures; "
+                      "stopping", file=sys.stderr, flush=True)
+                break
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    elapsed = round(time.monotonic() - started, 3)
+    exit_code = 2 if stopped == "max_failures" else (1 if failed else 0)
+    return {
+        "stage": "align",
+        "selected": len(ordered),
+        "done": done,
+        "skipped": skipped,
+        "failed": failed,
+        "reconciled": recon,
+        "elapsed_s": elapsed,
+        "stopped": stopped,
+        "exit_code": exit_code,
+        "manifest": stage_manifest_target(derived_root, "a1"),
+        "log": log_entries,
+    }
+
+
+# --- optional one-way scratch sweep, detached launcher, status -------------
+
+SEALED_REL_RE = re.compile(
+    r"^(?:scratch_stems_delete_after_alignment/htdemucs-v1/[^/]+/vocals\.flac"
+    r"|a1/[^/]+/(?:words\.json|song\.srt|song\.vtt))$"
+)
+
+
+def sync_scratch_once(local_root: Path, derived_root: str,
+                      *, dry_run: bool = False) -> dict:
+    """One-way local -> GCS sweep of sealed artifacts; never deletes/manifests."""
+    root = Path(local_root)
+    result = {
+        "local_root": str(root),
+        "derived_root": str(derived_root),
+        "copied": [],
+        "skipped": [],
+        "ignored": [],
+    }
+    if not root.is_dir():
+        return result
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root).as_posix()
+        name = path.name
+        if (name.endswith(".tmp") or name.endswith(".part")
+                or name.endswith(".log") or ".tmp." in name
+                or ".part." in name):
+            result["ignored"].append(rel)
+            continue
+        if not SEALED_REL_RE.match(rel):
+            result["ignored"].append(rel)
+            continue
+        target = derived_path(str(derived_root), rel)
+        local_md5 = md5_b64_file(path)
+        info = object_metadata(target)
+        if info and info["size"] == path.stat().st_size and (
+            info.get("md5") == local_md5
+        ):
+            result["skipped"].append(rel)
+            continue
+        if dry_run:
+            result["copied"].append({"rel": rel, "uri": target, "dry_run": True})
+            continue
+        meta = publish_file_verified(path, target)
+        result["copied"].append({
+            "rel": rel, "uri": target, "bytes": meta["bytes"],
+            "sha256": meta["sha256"],
+        })
+    return result
+
+
+def launch_detached(
+    stage: str, command: list[str], *,
+    run_dir: Path = Path("work/run"),
+    log_dir: Path = Path("work/logs"),
+    repo_root: Path | None = None,
+) -> dict:
+    """Start a command in its own session; write PID/log/exit files."""
+    run_dir = Path(run_dir)
+    log_dir = Path(log_dir)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    log_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    log_path = log_dir / f"{stage}-{stamp}.log"
+    pid_path = run_dir / f"{stage}.pid"
+    exit_path = run_dir / f"{stage}.exit"
+    exit_path.unlink(missing_ok=True)
+    inner = shlex.join(command)
+    wrapper = (
+        f"trap '' HUP; {inner}; __code=$?; echo EXIT=$__code; "
+        f"printf '%s\\n' \"$__code\" > {shlex.quote(str(exit_path))}; "
+        "exit $__code"
+    )
+    log_fh = open(log_path, "wb")
+    try:
+        proc = subprocess.Popen(
+            ["/bin/bash", "-u", "-c", wrapper],
+            stdin=subprocess.DEVNULL, stdout=log_fh, stderr=subprocess.STDOUT,
+            cwd=str(repo_root) if repo_root else None,
+            start_new_session=True, close_fds=True,
+        )
+    finally:
+        log_fh.close()
+    write_atomic_text(pid_path, f"{proc.pid}\n")
+    return {
+        "stage": stage,
+        "pid": proc.pid,
+        "pid_file": str(pid_path),
+        "log": str(log_path),
+        "exit_file": str(exit_path),
+        "command": command,
+    }
+
+
+def _pid_active(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _tail_lines(path: Path, count: int) -> list[str]:
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    return lines[-count:] if count else []
+
+
+def _read_manifest_for_status(derived_root: str, stage: str,
+                              work_dir: Path) -> dict[str, dict] | None:
+    target = stage_manifest_target(derived_root, stage)
+    try:
+        if is_gcs(target):
+            if not gcs_exists(target):
+                return None
+            rows = [json.loads(line) for line in gcs_read_bytes(target)
+                    .decode("utf-8").splitlines() if line.strip()]
+        else:
+            path = Path(target)
+            if not path.is_file():
+                return None
+            rows = load_manifest_rows(path)
+        return {row["track_id"]: row for row in rows}
+    except (OSError, ValueError, RuntimeError, json.JSONDecodeError):
+        return None
+
+
+def pipeline_status(
+    derived_root: str = DEFAULT_DERIVED_ROOT,
+    *,
+    work_dir: Path = DEFAULT_WORK_DIR,
+    run_dir: Path = Path("work/run"),
+    log_dir: Path = Path("work/logs"),
+    log_lines: int = 10,
+) -> dict:
+    stages = {}
+    for stage in ("separate", "align", "sync-scratch", "export"):
+        pid = None
+        pid_path = Path(run_dir) / f"{stage}.pid"
+        if pid_path.is_file():
+            try:
+                pid = int(pid_path.read_text(encoding="utf-8").strip())
+            except ValueError:
+                pid = None
+        exit_path = Path(run_dir) / f"{stage}.exit"
+        exit_code = None
+        if exit_path.is_file():
+            try:
+                exit_code = int(exit_path.read_text(encoding="utf-8").strip())
+            except ValueError:
+                exit_code = None
+        logs = sorted(
+            Path(log_dir).glob(f"{stage}-*.log"),
+            key=lambda p: p.stat().st_mtime,
+        ) if Path(log_dir).is_dir() else []
+        latest = logs[-1] if logs else None
+        stages[stage] = {
+            "pid": pid,
+            "active": bool(pid and _pid_active(pid)),
+            "exit": exit_code,
+            "log": str(latest) if latest else None,
+            "log_tail": _tail_lines(latest, log_lines) if latest else [],
+        }
+    manifests = {}
+    for stage, name in (("stems", "stems"), ("a1", "a1")):
+        rows = _read_manifest_for_status(derived_root, stage, work_dir)
+        if rows is None:
+            manifests[name] = {"present": False, "total": 0, "pending": 0,
+                               "running": 0, "done": 0, "failed": 0}
+        else:
+            counts = manifest_status_counts(rows)
+            counts["present"] = True
+            manifests[name] = counts
+    return {
+        "derived_root": str(derived_root),
+        "stages": stages,
+        "manifests": manifests,
+    }
+
+
 def _print_json(payload: dict) -> None:
     print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True))
 
@@ -1102,6 +2023,109 @@ def cmd_attach_symbolic(args) -> int:
     except (OSError, ValueError) as exc:
         print(f"attach-symbolic failed: {exc}", file=sys.stderr)
         return 1
+    _print_json(summary)
+    return 0
+
+
+def cmd_separate(args) -> int:
+    summary = run_separation_queue(
+        args.derived_root,
+        device=args.device,
+        limit=args.limit,
+        max_minutes=args.max_minutes,
+        max_failures=args.max_failures,
+        force=args.force,
+        dry_run=args.dry_run,
+        work_dir=Path(args.work_dir),
+    )
+    _print_json(summary)
+    return summary.get("exit_code", 1)
+
+
+def cmd_align(args) -> int:
+    summary = run_alignment_queue(
+        args.derived_root,
+        pickle_path=Path(args.pickle),
+        device=args.device,
+        limit=args.limit,
+        max_minutes=args.max_minutes,
+        max_failures=args.max_failures,
+        force=args.force,
+        dry_run=args.dry_run,
+        work_dir=Path(args.work_dir),
+        model=args.model,
+        lock_path=Path(args.lock) if args.lock else None,
+        repo_root=Path(args.repo_root) if args.repo_root else None,
+    )
+    _print_json(summary)
+    return summary.get("exit_code", 1)
+
+
+def cmd_sync_scratch(args) -> int:
+    iterations = 0
+    while True:
+        summary = sync_scratch_once(
+            Path(args.local_root), args.derived_root, dry_run=args.dry_run
+        )
+        _print_json(summary)
+        iterations += 1
+        if not args.watch or (args.max_iterations and
+                              iterations >= args.max_iterations):
+            return 0
+        try:
+            time.sleep(args.interval)
+        except KeyboardInterrupt:
+            return 0
+
+
+def cmd_status(args) -> int:
+    summary = pipeline_status(
+        args.derived_root,
+        work_dir=Path(args.work_dir),
+        run_dir=Path(args.run_dir),
+        log_dir=Path(args.log_dir),
+        log_lines=args.log_lines,
+    )
+    if args.json:
+        _print_json(summary)
+        return 0
+    print(f"derived: {summary['derived_root']}")
+    for stage, info in summary["stages"].items():
+        state = "active" if info["active"] else "inactive"
+        print(f"\n== {stage} ==")
+        print(f"PID: {info['pid']} ({state})")
+        print(f"Exit: {info['exit']}")
+        print(f"Log: {info['log']}")
+        for line in info["log_tail"]:
+            print(f"  {line}")
+    print("\n== manifests ==")
+    for name, counts in summary["manifests"].items():
+        print(
+            f"{name}: total={counts['total']} pending={counts['pending']} "
+            f"running={counts['running']} done={counts['done']} "
+            f"failed={counts['failed']}"
+        )
+    return 0
+
+
+def cmd_launch(args) -> int:
+    repo = Path(__file__).resolve().parents[1]
+    pipeline_args = list(args.pipeline_args or [])
+    if pipeline_args and pipeline_args[0] == "--":
+        pipeline_args = pipeline_args[1:]
+    command = [
+        sys.executable, "-u", str(Path(__file__).resolve()), args.stage,
+    ] + pipeline_args
+    run_dir = Path(args.run_dir)
+    log_dir = Path(args.log_dir)
+    if not run_dir.is_absolute():
+        run_dir = repo / run_dir
+    if not log_dir.is_absolute():
+        log_dir = repo / log_dir
+    summary = launch_detached(
+        args.stage, command, run_dir=run_dir, log_dir=log_dir,
+        repo_root=repo,
+    )
     _print_json(summary)
     return 0
 
@@ -1200,6 +2224,59 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--tolerance", type=float, default=0.05)
     p.set_defaults(func=cmd_attach_symbolic)
+
+    p = sub.add_parser("separate", help="run the resumable Demucs queue")
+    p.add_argument("--derived-root", default=DEFAULT_DERIVED_ROOT)
+    p.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR))
+    p.add_argument("--device", default=None, help="Demucs device (default auto)")
+    p.add_argument("--limit", type=int)
+    p.add_argument("--max-minutes", type=float, default=0)
+    p.add_argument("--max-failures", type=int, default=5)
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_separate)
+
+    p = sub.add_parser("align", help="run the resumable A1 alignment queue")
+    p.add_argument("--derived-root", default=DEFAULT_DERIVED_ROOT)
+    p.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR))
+    p.add_argument("--pickle", default=str(DEFAULT_ENRICHED_PICKLE))
+    p.add_argument("--device", default=None, help="aligner device (default auto)")
+    p.add_argument("--limit", type=int)
+    p.add_argument("--max-minutes", type=float, default=0)
+    p.add_argument("--max-failures", type=int, default=5)
+    p.add_argument("--force", action="store_true")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--model", default=None)
+    p.add_argument("--lock", default=None)
+    p.add_argument("--repo-root", default=None)
+    p.set_defaults(func=cmd_align)
+
+    p = sub.add_parser(
+        "sync-scratch", help="one-way sweep of sealed local files to GCS"
+    )
+    p.add_argument("--local-root", default="work/five_stars/sealed")
+    p.add_argument("--derived-root", default=DEFAULT_DERIVED_ROOT)
+    p.add_argument("--watch", action="store_true")
+    p.add_argument("--interval", type=float, default=120.0)
+    p.add_argument("--max-iterations", type=int, default=0)
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_sync_scratch)
+
+    p = sub.add_parser("status", help="show PIDs, logs and manifest counts")
+    p.add_argument("--derived-root", default=DEFAULT_DERIVED_ROOT)
+    p.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR))
+    p.add_argument("--run-dir", default="work/run")
+    p.add_argument("--log-dir", default="work/logs")
+    p.add_argument("--log-lines", type=int, default=10)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("launch", help="start a queue detached with PID/log/exit")
+    p.add_argument("stage", help="pipeline subcommand to launch")
+    p.add_argument("pipeline_args", nargs=argparse.REMAINDER)
+    p.add_argument("--run-dir", default="work/run")
+    p.add_argument("--log-dir", default="work/logs")
+    p.set_defaults(func=cmd_launch)
 
     p = sub.add_parser(
         "bootstrap", help="fetch, unpack, verify, and initialize derived/"
