@@ -2,7 +2,7 @@
 
 Status: **optional inspection surface, UI redesigned 2026-11-27.** This is a
 viewer, not a new alignment path and not an accuracy claim. The desktop layout,
-design rationale and viewport QA are in [VIEWER-UI-PLAN.md](VIEWER-UI-PLAN.md).
+design rationale and viewport QA are in [VIEWER-UI-PLAN.md](../archive/2026-11/VIEWER-UI-PLAN.md).
 
 The A1 player (`<song>.player.html`) highlights words but has no musical
 context. The `score-lab` viewer (`akbargherbal/score-lab`, MIT) has the musical
@@ -20,7 +20,7 @@ page + karaoke lane + word blocks, all driven by one clock.**
 
 The bridge stays thin and read-only: nothing is imported from `score-lab` at
 runtime, and no SheetSage2 or MuseScore install is required unless you ask for
-score pages. See [CROSS-PROJECT.md](CROSS-PROJECT.md) §10.8 for the caveat on
+score pages. See [CROSS-PROJECT.md](../plans/CROSS-PROJECT.md) §10.8 for the caveat on
 `.lab` timings.
 
 ## Inputs
@@ -103,7 +103,7 @@ next to the take. `--limit N` is for a smoke test; `--force` rebuilds viewers;
 audio already cached in `<out>/<take>/audio.*` is never re-fetched.
 
 `view_run.py` **does not align**. It consumes existing `<song>.words.json`.
-Run [`scripts/a1_align_run.py`](../scripts/a1_align_run.py) first.
+Run [`scripts/a1_align_run.py`](../../scripts/a1_align_run.py) first.
 
 ## Output
 
@@ -168,7 +168,7 @@ are respected. Nothing in the page uses a CDN, webfont or network request.
 ## Limits
 
 - `.lab` timings are SheetSage2 output and **unverified** here
-  ([CROSS-PROJECT.md](CROSS-PROJECT.md) §10.8). Chords, sections and notes are
+  ([CROSS-PROJECT.md](../plans/CROSS-PROJECT.md) §10.8). Chords, sections and notes are
   only as good as that transcript.
 - Score-page sync is approximate, for the same reason.
 - The viewer is an inspection surface, not a dataset artifact. The source of
@@ -182,7 +182,7 @@ are respected. Nothing in the page uses a CDN, webfont or network request.
 `scripts/score_player-template.html` are adapted from
 [`akbargherbal/score-lab`](https://github.com/akbargherbal/score-lab), MIT,
 Copyright (c) 2026 Akbar Gherbal. See
-[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md). The karaoke lane and the
+[THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md). The karaoke lane and the
 A1 `words.json` input are new here; the batch/archive/`gs://` mechanics and the
 score-lab lanes are preserved.
 

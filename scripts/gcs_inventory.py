@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the audio inventory for the Elissa / Fadl Shaker SRT pipeline.
 
-L0 of `docs/CROSS-PROJECT.md`. Lists the real GCS objects, joins durations from
+L0 of `docs/plans/CROSS-PROJECT.md`. Lists the real GCS objects, joins durations from
 the caption JSONs (including the tracks the captioner skipped as too long), and
 writes a CSV the coverage tool can consume:
 

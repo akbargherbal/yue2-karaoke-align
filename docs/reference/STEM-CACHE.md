@@ -189,7 +189,7 @@ and the object paths.
 
 Tool (L0.5 of the SRT plan): `scripts/gcs_stems.py`. The unattended Colab
 procedure, checkpoint/resume protocol and failure drills are in
-[`STEM-BATCH-RUNBOOK.md`](STEM-BATCH-RUNBOOK.md).
+[`STEM-BATCH-RUNBOOK.md`](../runbooks/STEM-BATCH-RUNBOOK.md).
 
 ```bash
 # What is already cached? no downloads, no GPU

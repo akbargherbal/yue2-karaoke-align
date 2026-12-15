@@ -114,7 +114,7 @@ def resolve_songs(path: Path | None, data_dir: Path | None,
 def find_stem(audio: Path, stems_root: Path) -> Path | None:
     """Cached vocal stem, accepting the GCS cache's FLAC and the local WAV.
 
-    The GCS stem cache (`docs/STEM-CACHE.md`) stores ``vocals.flac``; Demucs
+    The GCS stem cache (`docs/reference/STEM-CACHE.md`) stores ``vocals.flac``; Demucs
     writes ``vocals.wav``. Either satisfies a forced-alignment run.
     """
     base = stems_root / "htdemucs" / audio.stem

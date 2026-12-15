@@ -5,7 +5,7 @@ It tops the cross-model consensus *and* survives the decisive silent-intro test,
 at baseline cost. `jonatasgrosman/...-arabic` is a statistically tied fallback.
 
 Date 2026-10-15. Run on this CPU-only box (see *Environment* below). Harness:
-`scripts/bench.py`; metrics/decision rule: [docs/BENCH-PLAN.md](../docs/BENCH-PLAN.md).
+`scripts/bench.py`; metrics/decision rule: [docs/plans/BENCH-PLAN.md](../docs/plans/BENCH-PLAN.md).
 Raw data: `bench_raw.jsonl`, `bench_results.json`, full log `bench.log`.
 
 ## Setup
@@ -229,7 +229,7 @@ player + QA report. It has been validated twice:
 - **A0a Suno track:** word 0 at **21.481 s** (A0a: 21.48 s), 120/120 words,
   24 line cues. Artifacts: `results/a1/suno-smoke/`.
 
-Protocol: [docs/A1-RUNBOOK.md](../docs/A1-RUNBOOK.md).
+Protocol: [docs/runbooks/A1-RUNBOOK.md](../docs/runbooks/A1-RUNBOOK.md).
 
 The model tie remains a tie: A1 does not create a gold set. If accuracy matters
 enough to overturn the decision, hand-check anchors first. The weakest real

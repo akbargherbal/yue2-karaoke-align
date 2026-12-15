@@ -14,7 +14,7 @@
 
 `index/lyrics/readiness.csv` has **161** rows marked `needs_expansion` (the
 brief said 154; the on-disk index is 7 rows larger — unresolved, see
-`docs/A1-STATUS.md`). Every one of them carries exactly one flag family,
+`docs/archive/2026-10/A1-STATUS.md`). Every one of them carries exactly one flag family,
 `low_wpm`, and that flag comes from one line of `lyrics_coverage.py`:
 
 ```python

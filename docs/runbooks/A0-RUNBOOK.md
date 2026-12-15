@@ -8,7 +8,7 @@ that Track B needs for validation regardless of which route wins.
 
 > **Status (2026-10-21): A0 is complete.** A0a passed on the Suno proxy; A0b was
 > satisfied at scale by the B2 benchmark (6 models × 8 real YuE2 renders, see
-> [BENCH-FINDINGS.md](../results/BENCH-FINDINGS.md)). This document is kept as
+> [BENCH-FINDINGS.md](../../results/BENCH-FINDINGS.md)). This document is kept as
 > the one-track protocol and the explanation of the screen. For batch output use
 > [A1-RUNBOOK.md](A1-RUNBOOK.md).
 

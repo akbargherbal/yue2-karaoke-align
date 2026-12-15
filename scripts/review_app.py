@@ -23,7 +23,7 @@ Usage
         --db work/review/answers.db --audio-dir work/review/audio \
         --token "$TOKEN" --port 5000
 
-On Colab, run it behind a tunnel (see docs/REVIEW-APP.md §5).
+On Colab, run it behind a tunnel (see docs/runbooks/REVIEW-APP.md §5).
 """
 from __future__ import annotations
 

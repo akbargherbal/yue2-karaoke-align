@@ -12,7 +12,7 @@ unless Phase 6 is explicitly opened.
 
 | | A — post-hoc forced alignment | B — native extraction (this spike) |
 |---|---|---|
-| Idea | Separate the vocal stem, then **force-align the known lyrics**. Use a *forced* aligner (MFA / Charsiu / aeneas), **not** an ASR aligner (WhisperX) — see [docs/ROUTE-A.md](docs/ROUTE-A.md) | Tap the AR stream during generation; the lyric→frame attention *is* the alignment |
+| Idea | Separate the vocal stem, then **force-align the known lyrics**. Use a *forced* aligner (MFA / Charsiu / aeneas), **not** an ASR aligner (WhisperX) — see [docs/reference/ROUTE-A.md](docs/reference/ROUTE-A.md) | Tap the AR stream during generation; the lyric→frame attention *is* the alignment |
 | Cost | ~2–4 days spent; **done** | ~3–5 days (demo) … ~1–2 weeks (production-faithful) |
 | Certainty | **Validated at word level** on 8 real YuE2 renders; one aligner family; no gold MAE yet | Unproven; one hard gate (monotonicity) and one parity gate |
 | Fidelity to our tracks | Exact (runs on our WAVs) — *if* the vocal stem separates cleanly | Depends on runtime parity (Phase 3) |
@@ -149,7 +149,7 @@ base-model render acceptable as a proof?
 > `scripts/a1_align_run.py` — word JSON (with lyric-line indices), line-level
 > VTT/SRT, player HTML, QA report. Track A uses the aligner's 20 ms CTC frames,
 > not Track B's 25 fps semantic frames; the frame→seconds step is already in
-> `a0_align.py`. Protocol: [docs/A1-RUNBOOK.md](docs/A1-RUNBOOK.md).
+> `a0_align.py`. Protocol: [docs/runbooks/A1-RUNBOOK.md](docs/runbooks/A1-RUNBOOK.md).
 
 ---
 
@@ -194,11 +194,11 @@ A0 asked: one rendered WAV → separate vocals → a *forced* aligner (MFA /
 Charsiu / aeneas — **not** WhisperX) with the known diacritized lyrics →
 inspect. It passed, and B2 then ran the same method over **8 real YuE2
 renders** with 6 candidate models. Detail, risks and dual value:
-[docs/ROUTE-A.md](docs/ROUTE-A.md).
+[docs/reference/ROUTE-A.md](docs/reference/ROUTE-A.md).
 
 A0 runs on CPU (separation + alignment, slower) — so it does not contend with a
 training run, unlike every GPU phase of Track B. Protocol:
-[docs/A0-RUNBOOK.md](docs/A0-RUNBOOK.md).
+[docs/runbooks/A0-RUNBOOK.md](docs/runbooks/A0-RUNBOOK.md).
 
 **Results**
 
@@ -212,7 +212,7 @@ training run, unlike every GPU phase of Track B. Protocol:
   [results/BENCH-FINDINGS.md](results/BENCH-FINDINGS.md).
 - **A1 (2026-10-21): batch pipeline** — `scripts/a1_align_run.py` consumes a run
   directory and emits word JSON + line-level VTT/SRT + player + QA report.
-  Protocol: [docs/A1-RUNBOOK.md](docs/A1-RUNBOOK.md).
+  Protocol: [docs/runbooks/A1-RUNBOOK.md](docs/runbooks/A1-RUNBOOK.md).
 
 **Remaining Track A work:** gold anchors if the model choice needs to be
 settled by accuracy rather than cost, and a listen-through of the weakest real
@@ -221,7 +221,7 @@ model) remains optional. The batch pipeline has now run on a real 4-song YuE2
 run directory: 4/4 songs, 570 words, 0 silent-intro violations
 (`results/a1/yue2-real/`).
 
-For choosing the acoustic model itself: [docs/BENCH-PLAN.md](docs/BENCH-PLAN.md)
+For choosing the acoustic model itself: [docs/plans/BENCH-PLAN.md](docs/plans/BENCH-PLAN.md)
 (metric design, shortlist, Colab procedure, decision rule).
 
 ## Risk register

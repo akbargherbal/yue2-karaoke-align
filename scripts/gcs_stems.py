@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Two-stem cache for the Elissa / Fadl Shaker SRT pipeline.
 
-Contract: `docs/STEM-CACHE.md`. Default split is **two stems**, not four:
+Contract: `docs/reference/STEM-CACHE.md`. Default split is **two stems**, not four:
 
     vocals.flac        Demucs vocals
     instrumental.flac  Demucs no_vocals (mixture minus the vocal estimate)

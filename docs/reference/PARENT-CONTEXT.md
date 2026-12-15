@@ -1,7 +1,7 @@
 # PARENT-CONTEXT.md — relationship to the sibling project
 
 This repo is a **standalone sibling** of
-[`maqamrock-yue2-lora-finetuning`](../maqamrock-yue2-lora-finetuning) (the YuE2
+[`maqamrock-yue2-lora-finetuning`](../../../maqamrock-yue2-lora-finetuning) (the YuE2
 LoRA training + inference project). It exists so the karaoke investigation
 never risks that project.
 

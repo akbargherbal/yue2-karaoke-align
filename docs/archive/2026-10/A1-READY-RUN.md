@@ -4,7 +4,7 @@ Status: **staging done, alignment moving to GPU, 2026-10-28.** Ten tracks are
 `ready` (sheet complete enough to align as written). This is the first batch
 that turns the cache into SRT files without touching Demucs.
 
-Prerequisite: the stem cache is complete (`docs/STEM-RUN-2026-10-28.md`) and the
+Prerequisite: the stem cache is complete (`results/STEM-RUN-2026-10-28.md`) and the
 title map is v2 (`index/lyrics/`).
 
 Run log so far (UTC):

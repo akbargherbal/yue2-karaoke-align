@@ -19,9 +19,9 @@ checkpoint بعد كل تراك، بحيث لا نخسر الشغل إذا ان�
 لا SRT في هذه الجلسة (المرحلة التالية).
 
 ## اقرأ أولًا
-- docs/STEM-BATCH-RUNBOOK.md  (التشغيل، الفشل، الاستئناف)
-- docs/STEM-CACHE.md          (عقد الجذرين، الـmanifest، التسمية)
-- docs/CROSS-PROJECT.md       (السياق فقط)
+- docs/runbooks/STEM-BATCH-RUNBOOK.md  (التشغيل، الفشل، الاستئناف)
+- docs/reference/STEM-CACHE.md          (عقد الجذرين، الـmanifest، التسمية)
+- docs/plans/CROSS-PROJECT.md       (السياق فقط)
 لا تعِد تصميم أي شيء؛ نفّذ العقد كما هو.
 
 ## الحالة الحالية

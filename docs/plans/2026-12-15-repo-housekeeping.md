@@ -60,28 +60,31 @@ results/                      dated evidence; see results/README.md
 - Commit: `docs: plan repo housekeeping and add the live checkpoint`
 - Checkpoint tag: `checkpoint-0-plan`.
 
-### 1. Move docs and build the map
+### 1. Move docs, write the rules and build the map
 
 - `git mv` each doc to its type folder (reference, runbooks, plans, archive).
 - Add `docs/README.md`: a table of every current doc, plus "start here by task"
   and a pointer to the archive.
 - Add `docs/archive/README.md`: what is frozen, why, and what replaced it.
+- Add `docs/CONVENTIONS.md`: doc types, required status line, lifecycle, link
+  rules, review before push, and what "done" means.
+- Add `results/README.md`: what is evidence, what is generated, what is not
+  committed, and where the full outputs live.
 - Repair every local link and every repo-relative path in docs, code comments,
   `bench/models.txt` and the root README.
 - Commit: `docs: organise docs by type and add the documentation map`
 - Checkpoint tag: `checkpoint-1-doc-map`.
 
-### 2. Write the rules and the decision log
+### 2. Write the decision log
 
-- Add `docs/CONVENTIONS.md`: doc types, required status line, lifecycle, link
-  rules, review before push, and what "done" means.
 - Add `docs/decisions/README.md` and four short records:
   - `0001-forced-alignment-over-asr.md`
   - `0002-two-stem-cache.md`
   - `0003-one-production-aligner.md`
   - `0004-documentation-layout.md`
-- Commit: `docs: add documentation conventions and the decision log`
-- Checkpoint tag: `checkpoint-2-conventions`.
+- Link the records from `docs/README.md`.
+- Commit: `docs: add the decision log`
+- Checkpoint tag: `checkpoint-2-decisions`.
 
 ### 3. Refresh the front door
 
@@ -93,15 +96,13 @@ results/                      dated evidence; see results/README.md
 - Commit: `docs: refresh README and PLAN to the 2026-12-15 state`
 - Checkpoint tag: `checkpoint-3-front-door`.
 
-### 4. Freeze history and index the evidence
+### 4. Freeze history and fix the current docs
 
 - Add a dated banner to each archived doc. No copy is deleted.
 - Fix stale status lines in current docs (A1-RUNBOOK, BENCH-PLAN, REVIEW-APP,
   FEASIBILITY, PARENT-CONTEXT).
-- Move the stem run report to `results/`.
-- Add `results/README.md`: what is evidence, what is generated, what is not
-  committed, and where the full outputs live.
-- Commit: `docs: freeze archived snapshots and index results`
+- Update `docs/README.md` and `results/README.md` with the final statuses.
+- Commit: `docs: freeze archived snapshots and fix current status lines`
 - Checkpoint tag: `checkpoint-4-history`.
 
 ### 5. Make the rules checkable

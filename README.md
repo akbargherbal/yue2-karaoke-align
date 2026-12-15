@@ -16,19 +16,19 @@ spike.
   *forced* aligner with the known lyrics (not WhisperX/ASR) survives vocal
   separation on real YuE2 renders: 8/8 songs, 100% monotone, no words in the
   silent intro. The production model is pinned, and
-  [docs/A1-RUNBOOK.md](docs/A1-RUNBOOK.md) turns a run directory into word
+  [docs/runbooks/A1-RUNBOOK.md](docs/runbooks/A1-RUNBOOK.md) turns a run directory into word
   timings + VTT/SRT + a karaoke player. Limits: a speech-trained model on sung
   audio, one aligner family, and no gold-anchor accuracy number yet.
-  See [docs/ROUTE-A.md](docs/ROUTE-A.md).
+  See [docs/reference/ROUTE-A.md](docs/reference/ROUTE-A.md).
 - **The native route** (read the alignment out of the generation itself) is
   **doable as a demo, a headache as a production feature**: ~3–5 days to a
   base-model demo, ~1–2 weeks with real uncertainty to make it faithful to our
-  own LoRA renders. See [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
+  own LoRA renders. See [docs/reference/FEASIBILITY.md](docs/reference/FEASIBILITY.md).
 - **The browser player is trivial** (~half a day) and is independent of how the
   timings are produced. It exists: `scripts/a0_player.py`, driven by the A1
   pipeline.
 
-If you just want the best model: [docs/BENCH-PLAN.md](docs/BENCH-PLAN.md)
+If you just want the best model: [docs/plans/BENCH-PLAN.md](docs/plans/BENCH-PLAN.md)
 — metrics, shortlist (incl. Quran-trained and phoneme-level Arabic models),
 and the Colab procedure. Licensing is out of scope (personal use).
 
@@ -37,7 +37,7 @@ and the Colab procedure. Licensing is out of scope (personal use).
 Environment: a Python venv with the deps in
 [`requirements.txt`](requirements.txt) (`torch`, `torchaudio`, `transformers`,
 `demucs`, `soundfile`); see
-[docs/A0-RUNBOOK.md](docs/A0-RUNBOOK.md#prerequisites-once).
+[docs/runbooks/A0-RUNBOOK.md](docs/runbooks/A0-RUNBOOK.md#prerequisites-once).
 No GPU is required.
 
 ### The one-song recipe (TL;DR)
@@ -63,7 +63,7 @@ One audio file + its lyrics. In order:
 
 If the basenames differ (`song.mp3` + `lyrics_song.txt`), point at the files
 explicitly with `--songs`
-([mode C](docs/A1-RUNBOOK.md#c-explicit-song-list-anything-non-standard)).
+([mode C](docs/runbooks/A1-RUNBOOK.md#c-explicit-song-list-anything-non-standard)).
 
 ### The two input shapes
 
@@ -81,7 +81,7 @@ Pick the one that matches what you have:
 ```
 
 For mismatched names, FLAC, or an explicit per-song list, use `--songs`
-(see the [input contract](docs/A1-RUNBOOK.md#input-the-minimum-shape)).
+(see the [input contract](docs/runbooks/A1-RUNBOOK.md#input-the-minimum-shape)).
 
 Each run writes `results/a1/<label>/`:
 
@@ -118,7 +118,7 @@ python scripts/view_run.py --run <run-dir> --transcripts transcripts \
 ```
 
 `view_run.py` consumes existing `<song>.words.json`; run A1 first. See
-[docs/SCORE-PLAYER.md](docs/SCORE-PLAYER.md) for the input shapes, page-sync
+[docs/reference/SCORE-PLAYER.md](docs/reference/SCORE-PLAYER.md) for the input shapes, page-sync
 caveat and attribution.
 
 ## Why this might work at all
@@ -134,7 +134,7 @@ found**.
 
 Standalone. This repo **consumes** the sibling's rendered audio + prompt lyrics
 (read-only) and **never modifies it** — no training, datasets, GCS, or
-`INFERENCE/` scripts. See [docs/PARENT-CONTEXT.md](docs/PARENT-CONTEXT.md).
+`INFERENCE/` scripts. See [docs/reference/PARENT-CONTEXT.md](docs/reference/PARENT-CONTEXT.md).
 
 ## Layout
 
@@ -142,15 +142,15 @@ Standalone. This repo **consumes** the sibling's rendered audio + prompt lyrics
 README.md                 this file — verdict + orientation
 PLAN.md                   the phased plan: gates, hardware, artifacts, kill criteria
 requirements.txt          runtime deps (torch/torchaudio/transformers/demucs/...)
-docs/FEASIBILITY.md       the deep assessment (doable vs headache), with evidence
-docs/ROUTE-A.md           post-hoc forced alignment: why it failed once, and the trial that decides it
-docs/A0-RUNBOOK.md        Track A0 protocol: the one-track forced-alignment trial
-docs/A1-RUNBOOK.md        Track A1 protocol: batch → JSON/VTT/SRT/player
-docs/BENCH-PLAN.md        model selection: metrics, shortlist, Colab procedure
-docs/PARENT-CONTEXT.md    how this relates to the sibling project; scope boundary
-docs/CROSS-PROJECT.md     how this pipeline composes with the captioning + lyrics repos; coverage plan
-docs/STEM-CACHE.md        two-stem (vocals + instrumental) GCS cache contract
-docs/STEM-BATCH-RUNBOOK.md  one GPU pass: per-track failures, checkpoints, resume
+docs/reference/FEASIBILITY.md       the deep assessment (doable vs headache), with evidence
+docs/reference/ROUTE-A.md           post-hoc forced alignment: why it failed once, and the trial that decides it
+docs/runbooks/A0-RUNBOOK.md        Track A0 protocol: the one-track forced-alignment trial
+docs/runbooks/A1-RUNBOOK.md        Track A1 protocol: batch → JSON/VTT/SRT/player
+docs/plans/BENCH-PLAN.md        model selection: metrics, shortlist, Colab procedure
+docs/reference/PARENT-CONTEXT.md    how this relates to the sibling project; scope boundary
+docs/plans/CROSS-PROJECT.md     how this pipeline composes with the captioning + lyrics repos; coverage plan
+docs/reference/STEM-CACHE.md        two-stem (vocals + instrumental) GCS cache contract
+docs/runbooks/STEM-BATCH-RUNBOOK.md  one GPU pass: per-track failures, checkpoints, resume
 bench/models.txt          candidate acoustic models (CTC core set + stretch)
 bench/songs.json          the benchmark song set (2 per maqam)
 scripts/tokenizer_check.py   Phase 0, runnable on CPU
@@ -166,7 +166,7 @@ scripts/a1_tagged_player.py  re-render a player with caption section tags kept
 scripts/score_viewer.py      score + karaoke viewer for one take (score-lab port)
 scripts/view_run.py          batch viewer over a run: audio fetch, archives, index
 scripts/score_player-template.html  the self-contained viewer page
-docs/SCORE-PLAYER.md         score + karaoke player: inputs, commands, limits
+docs/reference/SCORE-PLAYER.md         score + karaoke player: inputs, commands, limits
 scripts/gcs_inventory.py     GCS discography → inventory.csv (236 Elissa/Fadl tracks)
 scripts/gcs_stems.py         two-stem cache: audit / separate on GPU / fetch for A1
 scripts/lyrics_coverage.py   audio inventory × lyric scrapes → title map + coverage/readiness
@@ -187,7 +187,7 @@ one CTC frame and is kept as a spare.
 
 `scripts/a1_align_run.py` now takes a run directory (or a flat staged dir) and
 writes word JSON, line-level VTT/SRT, a karaoke player, a QA report and an
-index page. See [docs/A1-RUNBOOK.md](docs/A1-RUNBOOK.md). It has been run on a
+index page. See [docs/runbooks/A1-RUNBOOK.md](docs/runbooks/A1-RUNBOOK.md). It has been run on a
 **real 4-song YuE2 run directory**: 4/4 songs, 570 words, 0 silent-intro
 violations (`results/a1/yue2-real/`). A single-song **flat two-file** run
 (`song.mp3` + `song.txt`) also passed at 125/125 words and 24 line cues, with

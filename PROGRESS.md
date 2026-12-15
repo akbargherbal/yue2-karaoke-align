@@ -3,9 +3,9 @@
 **Updated:** 2026-12-15
 **Branch:** `chore/repo-housekeeping`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
-**Last item:** 0 — baseline, plan and live checkpoint
-**Next item:** 1 — move docs into type folders and add `docs/README.md`
-**Test:** `python3 -m unittest discover -s tests` — 24 passed
+**Last item:** 1 — move docs into type folders, add the map, conventions and results index
+**Next item:** 2 — add the decision log and link it from `docs/README.md`
+**Test:** `python3 -m unittest discover -s tests` — 24 passed; local Markdown links — 0 broken
 **Open decision:** none
 
 Plan: [`docs/plans/2026-12-15-repo-housekeeping.md`](docs/plans/2026-12-15-repo-housekeeping.md)
@@ -29,3 +29,9 @@ Continue at **Next item**. Do not redo finished items.
   `pre-housekeeping-2026-12-15`, the housekeeping plan and this checkpoint.
   Push access confirmed by pushing the empty branch and the tag. Tests: 24
   passed.
+- **2026-12-15 — item 1.** Moved docs into `reference/`, `runbooks/`, `plans/`
+  and `archive/`; moved the stem run report to `results/`. Added
+  `docs/README.md`, `docs/CONVENTIONS.md`, `docs/archive/README.md` and
+  `results/README.md`. Repaired every local link and repo-relative path in the
+  moved docs, the root README/PLAN, result notes and code docstrings. Tests: 24
+  passed; links: 0 broken.
