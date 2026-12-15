@@ -80,5 +80,7 @@ Continue at **Next item**. Do not redo finished items.
   and alignment into resumable queues with per-track GCS manifests, a
   one-way scratch sync safety net, a clear disposable stems prefix, and a
   one-track GPU pilot gate. Listed the missing files and GCS locations; noted
-  that `ABC_SCORE` already matches GCS byte-for-byte. Tests: 32 passed; docs
-  check: 196 links, 0 problems.
+  that `ABC_SCORE` already matches GCS byte-for-byte. Added a detached-run rule:
+  long batches use `setsid`/`nohup`, PID/log/exit files under `work/run/` and
+  `work/logs/`, and a `status` command, so closing the OpenCode session does
+  not stop them. Tests: 32 passed; docs check: 196 links, 0 problems.

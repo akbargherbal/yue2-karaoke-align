@@ -133,6 +133,26 @@ Rules:
   Alignment can run on CPU while waiting for a GPU, or on a GPU when one is
   free. The source MP3 is not needed again after separation.
 
+### Detached runs and progress checks
+
+All long operations (full separation queue, alignment queue, watcher, export)
+must run detached from the OpenCode call so closing the session does not stop
+them:
+
+- Start with `setsid nohup <command> > work/logs/<stage>-<timestamp>.log 2>&1
+  < /dev/null &`, and `disown` where the shell has jobs. Write the PID to
+  `work/run/<stage>.pid`; run Python unbuffered (`python -u`).
+- The wrapper writes `EXIT=<code>` to the log and `work/run/<stage>.exit` when
+  it finishes, including on failure.
+- Never run the full batch as a foreground tool call. Start it, return the PID
+  and log path, and check progress later with the PID (`kill -0`), `tail` of the
+  log, the exit file, and the GCS manifest counts.
+- Provide a `status` helper/command that shows active PID, last log lines, and
+  done/pending/failed counts from both remote manifests.
+- Detaching survives closing the OpenCode session, but not VM deletion or a VM
+  shutdown. Per-track GCS checkpoints remain the durable fallback if the VM
+  itself disappears.
+
 ## Why now
 
 The join is already clean and cheap to verify. During planning, the 15.6 MB
@@ -216,7 +236,8 @@ unless the stop rule fires.
   `words.json`/`.srt`/`.vtt`, update `a1.jsonl`. Record QA and repeat-gate
   fields.
 - Implement startup reconciliation (missing/wrong-size objects, stale
-  `running`, retry `failed`) and tests using tiny fake files with no models or
+  `running`, retry `failed`), the detached launcher/PID/log/exit-file helper,
+  and the `status` command. Add tests using tiny fake files with no models or
   audio. Run `make check`.
 - Checkpoint: `enrich-workers-done`.
 
@@ -231,9 +252,9 @@ unless the stop rule fires.
 
 ### 5. Separate all 177 tracks
 
-- Run the separation queue on free T4s when available and paid T4s when not.
-  Use soft time/failure limits on paid sessions, detached logs, and the
-  optional one-way watcher.
+- Start the separation queue detached (`setsid nohup`, PID/log/exit files) on
+  free T4s when available and paid T4s when not. Use soft time/failure limits
+  on paid sessions and the optional one-way watcher.
 - Resume on any new VM by reading `stems.jsonl` and reconciling with GCS.
   Retry failures until every track is verified `done` or has a recorded
   persistent failure.
@@ -242,8 +263,8 @@ unless the stop rule fires.
 
 ### 6. Align all 177 tracks
 
-- Run the alignment queue from the saved vocal stems, on CPU or GPU as
-  available. Resume by reading `a1.jsonl`; never rerun separation.
+- Start the alignment queue detached from the saved vocal stems, on CPU or GPU
+  as available. Resume by reading `a1.jsonl`; never rerun separation.
 - Upload each track's outputs immediately and update `a1.jsonl` with QA.
   Keep statuses for any failed tracks; do not silently drop them.
 - Checkpoint: `enrich-alignment-done`.
@@ -304,7 +325,8 @@ the full GPU batch without passing the pilot gate.
 - Never commit generated output, audio, stems, weights, or lyric text.
 - Resume protocol for a fresh VM: pull the repo and branch, run
   `cat PROGRESS.md`, run `make check`, authenticate `gcloud`, check the
-  `derived/` manifests and GCS objects, and continue at `Next item`. Do not
-  redo finished items; download only the current track/stem needed.
+  `derived/` manifests, local PID/log/exit files from `work/run/`, and GCS
+  objects, and continue at `Next item`. Do not redo finished items; download
+  only the current track/stem needed.
 - Do not print or save GCS credentials. Operator authenticates on the VM; the
   agent verifies access with `gcloud storage ls` before writing.
