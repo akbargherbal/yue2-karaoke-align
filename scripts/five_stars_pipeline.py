@@ -6,13 +6,19 @@ artifacts go under ``five_stars/v1/derived/``.  This script is intentionally
 stdlib-only for the bootstrap/verification path so it runs on a small box
 without a virtualenv or models.
 
-Commands implemented for workstream 1:
+Commands implemented:
 
-    fetch-assets   download the transcript zip, audio tars, checksums, manifest
-    unpack-assets  extract audio tars to the pinned layout and transcripts.zip
-    verify-assets  verify hashes, sizes, statuses, ABC scores and sidecars
-    init-derived   create the derived layout, scratch README and pending manifests
-    bootstrap      fetch + unpack + verify + init-derived
+    fetch-assets     download the transcript zip, audio tars, checksums, manifest
+    unpack-assets    extract audio tars to the pinned layout and transcripts.zip
+    verify-assets    verify hashes, sizes, statuses, ABC scores and sidecars
+    init-derived     create the derived layout, scratch README and pending manifests
+    bootstrap        fetch + unpack + verify + init-derived
+    attach-symbolic  parse .lab timing sidecars into the enriched pickle
+
+The symbolic columns are compact JSON-friendly lists.  Ranged labels use
+``[start_s, end_s, label]``; beats use ``[time_s, beat_in_bar,
+beats_per_bar, beat_unit]``; melody notes use ``[start_s, end_s, midi_pitch]``;
+downbeats are a list of ``time_s`` floats.
 
 Later workstreams add the resumable ``separate`` / ``align`` queues, the
 one-way scratch sync helper, ``status``, and final export.
@@ -31,6 +37,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import pickle
 import re
@@ -72,6 +79,27 @@ SCRATCH_README_REL = (
     "scratch_stems_delete_after_alignment/README.txt"
 )
 SHA256SUMS_RE = re.compile(r"^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$")
+SYMBOLIC_COLUMNS = (
+    "duration_s",
+    "audio_uri",
+    "audio_sha256",
+    "score_key",
+    "score_beats",
+    "score_downbeats",
+    "score_chords",
+    "score_structure",
+    "score_melody_vocal",
+    "score_melody_instrumental",
+)
+SYMBOLIC_LAB_FILES = (
+    "key.lab",
+    "beat.lab",
+    "downbeat.lab",
+    "chord.lab",
+    "structure.lab",
+    "melody_vocal.lab",
+    "melody_instrumental.lab",
+)
 
 
 def utc_now() -> str:
@@ -561,6 +589,325 @@ def verify_assets(
     return errors, summary
 
 
+# --- symbolic metadata / timing sidecars ----------------------------------
+
+def _lab_rows(path: Path) -> list[tuple[int, list[str]]]:
+    rows: list[tuple[int, list[str]]] = []
+    for lineno, raw in enumerate(
+        Path(path).read_text(encoding="utf-8").splitlines(), 1
+    ):
+        line = raw.strip()
+        if not line:
+            continue
+        fields = [f.strip() for f in line.split("\t")] if "\t" in line else line.split()
+        fields = [f for f in fields if f != ""]
+        if not fields:
+            continue
+        rows.append((lineno, fields))
+    return rows
+
+
+def _number(value: str, path: Path, lineno: int) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise ValueError(f"{path}:{lineno}: bad number {value!r}") from exc
+    if not math.isfinite(number):
+        raise ValueError(f"{path}:{lineno}: non-finite number {value!r}")
+    return number
+
+
+def _integer(value: str, path: Path, lineno: int) -> int:
+    number = _number(value, path, lineno)
+    if not number.is_integer():
+        raise ValueError(f"{path}:{lineno}: expected integer, got {value!r}")
+    return int(number)
+
+
+def parse_downbeat_lab(path: Path) -> list[float]:
+    out: list[float] = []
+    for lineno, fields in _lab_rows(path):
+        if len(fields) != 1:
+            raise ValueError(f"{path}:{lineno}: expected 1 field")
+        out.append(round(_number(fields[0], path, lineno), 6))
+    return out
+
+
+def parse_beat_lab(path: Path) -> list[list]:
+    out: list[list] = []
+    for lineno, fields in _lab_rows(path):
+        if len(fields) != 4:
+            raise ValueError(f"{path}:{lineno}: expected 4 fields")
+        out.append([
+            round(_number(fields[0], path, lineno), 6),
+            _integer(fields[1], path, lineno),
+            _integer(fields[2], path, lineno),
+            _integer(fields[3], path, lineno),
+        ])
+    return out
+
+
+def parse_ranged_lab(path: Path) -> list[list]:
+    out: list[list] = []
+    for lineno, fields in _lab_rows(path):
+        if len(fields) < 3:
+            raise ValueError(f"{path}:{lineno}: expected start end label")
+        start = round(_number(fields[0], path, lineno), 6)
+        end = round(_number(fields[1], path, lineno), 6)
+        label = " ".join(fields[2:]).strip()
+        if not label:
+            raise ValueError(f"{path}:{lineno}: empty label")
+        out.append([start, end, label])
+    return out
+
+
+def parse_melody_lab(path: Path) -> list[list]:
+    out: list[list] = []
+    for lineno, fields in _lab_rows(path):
+        if len(fields) != 3:
+            raise ValueError(f"{path}:{lineno}: expected start end pitch")
+        out.append([
+            round(_number(fields[0], path, lineno), 6),
+            round(_number(fields[1], path, lineno), 6),
+            _integer(fields[2], path, lineno),
+        ])
+    return out
+
+
+def parse_score_sidecars(transcript_dir: Path) -> dict:
+    """Parse all seven required .lab sidecars into compact lists."""
+    d = Path(transcript_dir)
+    key = parse_ranged_lab(d / "key.lab")
+    beats = parse_beat_lab(d / "beat.lab")
+    downbeats = parse_downbeat_lab(d / "downbeat.lab")
+    chords = parse_ranged_lab(d / "chord.lab")
+    structure = parse_ranged_lab(d / "structure.lab")
+    vocal = parse_melody_lab(d / "melody_vocal.lab")
+    instrumental = parse_melody_lab(d / "melody_instrumental.lab")
+    return {
+        "score_key": key,
+        "score_beats": beats,
+        "score_downbeats": downbeats,
+        "score_chords": chords,
+        "score_structure": structure,
+        "score_melody_vocal": vocal,
+        "score_melody_instrumental": instrumental,
+    }
+
+
+def validate_symbolic_track(
+    track_id: str, columns: dict, duration_s: float, tolerance: float = 0.05
+) -> list[str]:
+    """Check timing bounds, ranged pairs, labels, pitches and non-empty data."""
+    errors: list[str] = []
+    if not math.isfinite(duration_s) or duration_s <= 0:
+        return [f"{track_id}: invalid duration_s {duration_s!r}"]
+
+    def check_time(value, where: str) -> None:
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            errors.append(f"{track_id}: {where}: non-finite time {value!r}")
+        elif value < -tolerance or value > duration_s + tolerance:
+            errors.append(
+                f"{track_id}: {where}: time {value} outside "
+                f"[0, {duration_s}]"
+            )
+
+    for col in ("score_key", "score_chords", "score_structure"):
+        rows = columns.get(col)
+        if not rows:
+            errors.append(f"{track_id}: empty column {col}")
+            continue
+        for i, row in enumerate(rows):
+            if not isinstance(row, list) or len(row) != 3:
+                errors.append(f"{track_id}: {col}[{i}]: malformed row")
+                continue
+            start, end, label = row
+            check_time(start, f"{col}[{i}].start")
+            check_time(end, f"{col}[{i}].end")
+            if end <= start:
+                errors.append(
+                    f"{track_id}: {col}[{i}]: invalid pair {start}..{end}"
+                )
+            if not isinstance(label, str) or not label.strip():
+                errors.append(f"{track_id}: {col}[{i}]: empty label")
+
+    beats = columns.get("score_beats")
+    if not beats:
+        errors.append(f"{track_id}: empty column score_beats")
+    else:
+        for i, row in enumerate(beats):
+            if not isinstance(row, list) or len(row) != 4:
+                errors.append(f"{track_id}: score_beats[{i}]: malformed row")
+                continue
+            check_time(row[0], f"score_beats[{i}].time")
+            if not all(isinstance(v, int) for v in row[1:]):
+                errors.append(f"{track_id}: score_beats[{i}]: bad meter data")
+
+    downbeats = columns.get("score_downbeats")
+    if not downbeats:
+        errors.append(f"{track_id}: empty column score_downbeats")
+    else:
+        for i, t in enumerate(downbeats):
+            check_time(t, f"score_downbeats[{i}]")
+
+    for col in ("score_melody_vocal", "score_melody_instrumental"):
+        rows = columns.get(col)
+        if not rows:
+            errors.append(f"{track_id}: empty column {col}")
+            continue
+        for i, row in enumerate(rows):
+            if not isinstance(row, list) or len(row) != 3:
+                errors.append(f"{track_id}: {col}[{i}]: malformed row")
+                continue
+            start, end, pitch = row
+            check_time(start, f"{col}[{i}].start")
+            check_time(end, f"{col}[{i}].end")
+            if end <= start:
+                errors.append(
+                    f"{track_id}: {col}[{i}]: invalid pair {start}..{end}"
+                )
+            if not isinstance(pitch, int):
+                errors.append(f"{track_id}: {col}[{i}]: non-integer pitch")
+    return errors
+
+
+def build_enriched(
+    pickle_path: Path,
+    out_path: Path,
+    assets_root: Path,
+    gcs_base: str = DEFAULT_GCS_BASE,
+    *,
+    manifest_path: Path | None = None,
+    expected_tracks: int | None = DEFAULT_EXPECTED_TRACKS,
+    tolerance: float = 0.05,
+) -> dict:
+    """Attach symbolic metadata and timing columns to a new pickle."""
+    import pandas as pd  # deferred so bootstrap/verify stay stdlib-only
+
+    src = Path(pickle_path)
+    out = Path(out_path)
+    if src.resolve() == out.resolve():
+        raise ValueError("refusing to overwrite the source pickle; choose a new output path")
+    if not src.is_file():
+        raise FileNotFoundError(f"source pickle missing: {src}")
+    input_hash = sha256_file(src)
+    df = pd.read_pickle(src)
+    if not hasattr(df, "columns") or not hasattr(df, "to_dict"):
+        raise ValueError(f"pickle is not a pandas DataFrame: {src}")
+    original_columns = list(df.columns)
+    if expected_tracks is not None and len(df) != expected_tracks:
+        raise ValueError(
+            f"pickle has {len(df)} rows, expected {expected_tracks}"
+        )
+    for col in SYMBOLIC_COLUMNS:
+        if col in df.columns:
+            raise ValueError(f"source pickle already has column {col!r}")
+
+    manifest_file = Path(manifest_path) if manifest_path else (
+        Path(assets_root) / "corpus" / "manifest.jsonl"
+    )
+    manifest_rows = load_manifest_rows(manifest_file)
+    by_id = {r["track_id"]: r for r in manifest_rows}
+    errors: list[str] = []
+    if expected_tracks is not None and len(manifest_rows) != expected_tracks:
+        errors.append(
+            f"manifest has {len(manifest_rows)} rows, expected {expected_tracks}"
+        )
+    pickle_ids = list(df["track_id"]) if "track_id" in df.columns else []
+    if not pickle_ids:
+        errors.append("pickle has no track_id column")
+    missing_in_manifest = sorted(set(pickle_ids) - set(by_id))
+    missing_in_pickle = sorted(set(by_id) - set(pickle_ids))
+    if missing_in_manifest:
+        errors.append(
+            f"{len(missing_in_manifest)} pickle tracks missing from manifest"
+        )
+    if missing_in_pickle:
+        errors.append(
+            f"{len(missing_in_pickle)} manifest tracks missing from pickle"
+        )
+
+    base = gcs_base.rstrip("/")
+    values: dict[str, list] = {col: [] for col in SYMBOLIC_COLUMNS}
+    timing_counts = {col: 0 for col in SYMBOLIC_COLUMNS if col.startswith("score_")}
+    tracks_with_timing = 0
+    original_df = df.copy(deep=True)
+
+    for idx, record in df.iterrows():
+        tid = record.get("track_id")
+        row = by_id.get(tid)
+        if row is None:
+            for col in SYMBOLIC_COLUMNS:
+                values[col].append(None)
+            continue
+        duration = float(row["duration_s"])
+        transcript_dir = Path(assets_root) / "transcripts" / str(tid)
+        columns = parse_score_sidecars(transcript_dir)
+        track_errors = validate_symbolic_track(
+            str(tid), columns, duration, tolerance=tolerance
+        )
+        if track_errors:
+            errors.extend(track_errors)
+        values["duration_s"].append(duration)
+        values["audio_sha256"].append(row.get("audio_sha256"))
+        values["audio_uri"].append(
+            f"{base}/audio/{row.get('maqam')}/{tid}.mp3"
+        )
+        for col, col_rows in columns.items():
+            values[col].append(col_rows)
+            timing_counts[col] += len(col_rows)
+        if all(columns[c] for c in columns):
+            tracks_with_timing += 1
+
+    if errors:
+        shown = "; ".join(errors[:20])
+        more = f" (+{len(errors) - 20} more)" if len(errors) > 20 else ""
+        raise ValueError(
+            f"symbolic enrichment QA failed with {len(errors)} error(s): "
+            f"{shown}{more}"
+        )
+
+    out_df = original_df.copy(deep=True)
+    for col in SYMBOLIC_COLUMNS:
+        out_df[col] = values[col]
+    for col in original_columns:
+        if not out_df[col].equals(original_df[col]):
+            raise ValueError(f"original column {col!r} changed")
+    for col, count in timing_counts.items():
+        if count == 0:
+            raise ValueError(f"timing column {col!r} is empty")
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".tmp")
+    try:
+        out_df.to_pickle(tmp)
+        os.replace(tmp, out)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+    after_hash = sha256_file(src)
+    if after_hash != input_hash:
+        raise RuntimeError("source pickle changed during enrichment")
+    check = pd.read_pickle(out)
+    if list(check.columns) != original_columns + list(SYMBOLIC_COLUMNS):
+        raise RuntimeError("written pickle columns do not match expected schema")
+    if len(check) != len(original_df):
+        raise RuntimeError("written pickle row count changed")
+    return {
+        "input": str(src),
+        "input_sha256": input_hash,
+        "output": str(out),
+        "output_sha256": sha256_file(out),
+        "output_bytes": out.stat().st_size,
+        "rows": len(check),
+        "original_columns": original_columns,
+        "added_columns": list(SYMBOLIC_COLUMNS),
+        "timing_counts": timing_counts,
+        "tracks_with_all_timing": tracks_with_timing,
+        "qa_ok": True,
+    }
+
+
 def pending_stems_row(row: dict, gcs_base: str, derived_root: str,
                       now: str) -> dict:
     tid = row["track_id"]
@@ -739,6 +1086,26 @@ def cmd_init_derived(args) -> int:
     return 0
 
 
+def cmd_attach_symbolic(args) -> int:
+    manifest = Path(args.manifest) if args.manifest else None
+    expected = None if args.expected_tracks < 0 else args.expected_tracks
+    try:
+        summary = build_enriched(
+            Path(args.pickle),
+            Path(args.out),
+            Path(args.assets_root),
+            args.gcs_base,
+            manifest_path=manifest,
+            expected_tracks=expected,
+            tolerance=args.tolerance,
+        )
+    except (OSError, ValueError) as exc:
+        print(f"attach-symbolic failed: {exc}", file=sys.stderr)
+        return 1
+    _print_json(summary)
+    return 0
+
+
 def cmd_bootstrap(args) -> int:
     fetch = fetch_assets(Path(args.assets_root), args.gcs_base, args.force)
     unpack = unpack_assets(Path(args.assets_root))
@@ -817,6 +1184,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--staging-dir", default=str(DEFAULT_STAGING_DIR))
     p.add_argument("--force", action="store_true")
     p.set_defaults(func=cmd_init_derived)
+
+    p = sub.add_parser(
+        "attach-symbolic", help="write enriched pickle with timing columns"
+    )
+    p.add_argument("--assets-root", default=str(DEFAULT_ASSETS_ROOT))
+    p.add_argument("--pickle", default=str(DEFAULT_PICKLE))
+    p.add_argument(
+        "--out", default="/content/177_abc_lyrics_dataset_enriched.pkl"
+    )
+    p.add_argument("--manifest", help="override corpus/manifest.jsonl")
+    p.add_argument("--gcs-base", default=DEFAULT_GCS_BASE)
+    p.add_argument(
+        "--expected-tracks", type=int, default=DEFAULT_EXPECTED_TRACKS
+    )
+    p.add_argument("--tolerance", type=float, default=0.05)
+    p.set_defaults(func=cmd_attach_symbolic)
 
     p = sub.add_parser(
         "bootstrap", help="fetch, unpack, verify, and initialize derived/"

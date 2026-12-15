@@ -44,5 +44,37 @@ Verification results:
   `melody_instrumental.lab`, `melody_full.lab`, `rhythm_events.lab`) are
   present and non-empty for every track: 1,593/1,593 files.
 
-The original `/content/177_abc_lyrics_dataset.pkl` was not modified. Next:
-workstream 2, symbolic metadata enrichment.
+The original `/content/177_abc_lyrics_dataset.pkl` was not modified
+(SHA-256 `0aaa68485e6c81c9e935f02972a726cdd9b1d6e9ba5860aee394354710809b1e`).
+
+## Workstream 2 — symbolic metadata attached (2026-12-15)
+
+Checkpoint: `enrich-symbolic-done`. Output:
+`/content/177_abc_lyrics_dataset_enriched.pkl` (6,693,494 bytes; SHA-256
+`86241dacea968f6746bea8fb7213dc8330c28a749cfd21b3d69207769e36b4f0`; not
+committed).
+
+- 177 rows. All 10 original columns are unchanged and equal to the source
+  pickle; the source pickle hash did not change.
+- Added 10 columns: `duration_s`, `audio_uri`, `audio_sha256`, `score_key`,
+  `score_beats`, `score_downbeats`, `score_chords`, `score_structure`,
+  `score_melody_vocal`, `score_melody_instrumental`.
+- Timing sidecars are stored as compact JSON-friendly lists: ranged labels are
+  `[start_s, end_s, label]`, beats are
+  `[time_s, beat_in_bar, beats_per_bar, beat_unit]`, melody notes are
+  `[start_s, end_s, midi_pitch]`, and downbeats are `time_s` floats.
+
+| Column | Non-empty tracks | Total entries |
+|---|---|---|
+| `score_key` | 177/177 | 178 |
+| `score_beats` | 177/177 | 67,058 |
+| `score_downbeats` | 177/177 | 22,610 |
+| `score_chords` | 177/177 | 25,069 |
+| `score_structure` | 177/177 | 2,510 |
+| `score_melody_vocal` | 177/177 | 84,609 |
+| `score_melody_instrumental` | 177/177 | 28,959 |
+
+QA: every track has non-empty data in all timing columns; every parsed time is
+inside `[0, duration_s]` with a 0.05 s tolerance; every ranged pair has
+`start < end`; chord, section, key and note labels/pitches parse. Next:
+workstream 3, resumable queues and tests.

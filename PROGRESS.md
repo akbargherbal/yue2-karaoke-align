@@ -4,9 +4,9 @@
 **Branch:** `feat/five-stars-enrichment`
 **Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
 **Release tag:** `v0.3.0` (after merge to `main`)
-**Last item:** workstream 1 — bootstrap, fetch and verify Five Stars assets (checkpoint `enrich-assets-done`)
-**Next item:** workstream 2 — attach metadata and symbolic timing to `/content/177_abc_lyrics_dataset_enriched.pkl`
-**Test:** `make check` — 38 passed; docs check — 199 local links, 0 problems
+**Last item:** workstream 2 — symbolic metadata attached to `/content/177_abc_lyrics_dataset_enriched.pkl` (checkpoint `enrich-symbolic-done`)
+**Next item:** workstream 3 — implement resumable `separate` and `align` queues, status, and tests
+**Test:** `make check` — 40 passed; docs check — 201 local links, 0 problems
 **Open decision:** none.
 
 Plan (active): [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md)
@@ -108,3 +108,12 @@ the `derived/` manifests and local PID/log/exit files, then continue at
   Original pickle untouched. Added the metadata-only report
   `results/five-stars-enrichment.md`; tagged `enrich-assets-done`. Tests:
   38 passed; docs check: 199 links, 0 problems.
+- **2026-12-15 — workstream 2.** Added `attach-symbolic` to
+  `scripts/five_stars_pipeline.py` and tests for the `.lab` parsers and QA
+  checks. Wrote `/content/177_abc_lyrics_dataset_enriched.pkl` (177 rows,
+  6,693,494 bytes, SHA-256 `86241d…e36b4f0`), preserving the original 10
+  columns and adding `duration_s`, `audio_uri`, `audio_sha256` and the seven
+  `score_*` timing columns. All 177 tracks have non-empty timing columns; all
+  times are in bounds, all ranged pairs have `start < end`, and the source
+  pickle hash is unchanged. Updated the metadata-only report; tagged
+  `enrich-symbolic-done`. Tests: 40 passed; docs check: 201 links, 0 problems.

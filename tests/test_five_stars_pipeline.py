@@ -95,8 +95,22 @@ def make_fixture(root: Path) -> dict:
                 "duration_s": t["duration_s"],
             }
             zf.writestr(f"{base}/meta.json", json.dumps(meta))
+            dur = t["duration_s"]
+            sidecar_text = {
+                "key.lab": f"0.0\t{dur}\tD:minor\n",
+                "beat.lab": "0.0\t1\t4\t4\n1.0\t2\t4\t4\n",
+                "downbeat.lab": "0.0\n4.0\n",
+                "chord.lab": f"0.0\t{min(5.0, dur)}\tD:min\n",
+                "structure.lab": f"0.0\t{dur}\tintro\n",
+                "melody_vocal.lab": "0.5\t1.0\t60\n",
+                "melody_instrumental.lab": "1.0\t1.5\t62\n",
+                "melody_full.lab": "0.5\t1.0\t60\t0\n",
+                "rhythm_events.lab": (
+                    '0.0\t{"meter": [4, 4], "eighth_position": 0}\n'
+                ),
+            }
             for sidecar in fsp.REQUIRED_SIDECARS:
-                zf.writestr(f"{base}/{sidecar}", "0.0\t1.0\tx\n")
+                zf.writestr(f"{base}/{sidecar}", sidecar_text[sidecar])
             tm_tracks.append({
                 "stem": tid,
                 "source_wav_sha256": _sha(t["audio"]),
@@ -252,6 +266,107 @@ class FiveStarsPipelineTest(unittest.TestCase):
             )
             reset = fsp.load_manifest_rows(stems_path)
             self.assertTrue(all(r["status"] == "pending" for r in reset))
+
+    def test_attach_symbolic_writes_enriched_pickle(self) -> None:
+        import pandas as pd
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            fx = make_fixture(tmp / "assets")
+            fsp.unpack_assets(fx["root"])
+            source = tmp / "source.pkl"
+            original = pd.DataFrame([
+                {"track_id": "track-ajam", "maqam": "Ajam", "ABC_SCORE": "x"},
+                {"track_id": "track-hijaz", "maqam": "Hijaz", "ABC_SCORE": "y"},
+            ])
+            original.to_pickle(source)
+            before = fsp.sha256_file(source)
+            out = tmp / "enriched.pkl"
+            summary = fsp.build_enriched(
+                source, out, fx["root"], expected_tracks=None,
+                manifest_path=fx["manifest"],
+            )
+            self.assertTrue(summary["qa_ok"])
+            self.assertEqual(summary["rows"], 2)
+            self.assertEqual(summary["input_sha256"], before)
+            self.assertEqual(fsp.sha256_file(source), before)
+            enriched = pd.read_pickle(out)
+            self.assertEqual(
+                list(enriched.columns), list(original.columns) + list(
+                    fsp.SYMBOLIC_COLUMNS
+                )
+            )
+            for col in original.columns:
+                self.assertTrue(enriched[col].equals(original[col]))
+            first = enriched.iloc[0]
+            self.assertEqual(first["duration_s"], 12.5)
+            self.assertEqual(first["audio_uri"],
+                             fsp.DEFAULT_GCS_BASE.rstrip("/")
+                             + "/audio/Ajam/track-ajam.mp3")
+            self.assertEqual(first["audio_sha256"],
+                             fsp.sha256_bytes(b"fake-mp3-ajam-bytes"))
+            self.assertEqual(first["score_key"], [[0.0, 12.5, "D:minor"]])
+            self.assertEqual(first["score_beats"][0], [0.0, 1, 4, 4])
+            self.assertEqual(first["score_downbeats"], [0.0, 4.0])
+            self.assertEqual(first["score_chords"], [[0.0, 5.0, "D:min"]])
+            self.assertEqual(first["score_structure"],
+                             [[0.0, 12.5, "intro"]])
+            self.assertEqual(first["score_melody_vocal"], [[0.5, 1.0, 60]])
+            self.assertEqual(first["score_melody_instrumental"],
+                             [[1.0, 1.5, 62]])
+            self.assertEqual(enriched.iloc[1]["duration_s"], 20.25)
+
+    def test_attach_symbolic_rejects_bad_timing_and_overwrite(self) -> None:
+        import pandas as pd
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            fx = make_fixture(tmp / "assets")
+            fsp.unpack_assets(fx["root"])
+            source = tmp / "source.pkl"
+            pd.DataFrame([
+                {"track_id": "track-ajam", "maqam": "Ajam", "ABC_SCORE": "x"},
+            ]).to_pickle(source)
+            out = tmp / "enriched.pkl"
+            with self.assertRaises(ValueError):
+                fsp.build_enriched(
+                    source, source, fx["root"], expected_tracks=None,
+                    manifest_path=fx["manifest"],
+                )
+            chord = (fx["root"] / "transcripts" / "track-ajam" / "chord.lab")
+            chord.write_text("5.0\t1.0\tD:min\n", encoding="utf-8")
+            with self.assertRaises(ValueError) as ctx:
+                fsp.build_enriched(
+                    source, out, fx["root"], expected_tracks=None,
+                    manifest_path=fx["manifest"],
+                )
+            self.assertIn("invalid pair", str(ctx.exception))
+            self.assertFalse(out.exists())
+
+            chord.write_text("0.0\t1.0\tD:min\n", encoding="utf-8")
+            (fx["root"] / "transcripts" / "track-ajam" / "key.lab").write_text(
+                "0.0\t999.0\tD:minor\n", encoding="utf-8"
+            )
+            with self.assertRaises(ValueError) as ctx:
+                fsp.build_enriched(
+                    source, out, fx["root"], expected_tracks=None,
+                    manifest_path=fx["manifest"],
+                )
+            self.assertIn("outside", str(ctx.exception))
+
+            (fx["root"] / "transcripts" / "track-ajam" / "key.lab").write_text(
+                "0.0\t12.5\tD:minor\n", encoding="utf-8"
+            )
+            (fx["root"] / "transcripts" / "track-ajam" / "beat.lab").write_text(
+                "", encoding="utf-8"
+            )
+            with self.assertRaises(ValueError) as ctx:
+                fsp.build_enriched(
+                    source, out, fx["root"], expected_tracks=None,
+                    manifest_path=fx["manifest"],
+                )
+            self.assertIn("empty column score_beats", str(ctx.exception))
+            self.assertFalse(out.exists())
 
     def test_cli_unpack_and_verify_fixture(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
