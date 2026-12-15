@@ -41,6 +41,8 @@ Repository and documentation housekeeping. No alignment behaviour changed.
 - Fixed the REVIEW-APP contradiction ("plan, nothing built" beside an
   implemented status), the FEASIBILITY verdict (Route A called unproven after
   A0/B2/A1), and the PARENT-CONTEXT environment claim.
+- Closed issue #1 after verifying the repeat gate. The gate itself shipped in
+  v0.1.0; the many-to-one fix is still a design.
 
 ## [0.1.0] - 2026-11-27
 

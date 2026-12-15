@@ -3,8 +3,8 @@
 **Updated:** 2026-12-15
 **Branch:** `chore/repo-housekeeping`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
-**Last item:** 5 — docs check, test, changelog and PR checklist
-**Next item:** 6 — close issue #1, open and merge the PR, tag and release `v0.2.0`
+**Last item:** 6 — GitHub close-out started; issue #1 closed after verifying the repeat gate
+**Next item:** 6 — open and merge the PR, then tag and release `v0.2.0`
 **Test:** `python3 -m unittest discover -s tests` — 31 passed; `python3 scripts/check_docs.py` — 183 local links, 0 problems
 **Open decision:** none
 
@@ -58,3 +58,6 @@ Continue at **Next item**. Do not redo finished items.
   and `.github/PULL_REQUEST_TEMPLATE.md`; added status lines to the A0/B2
   findings and the stem runbook. Tests: 31 passed; docs check: 183 links, 0
   problems.
+- **2026-12-15 — item 6 (started).** Closed issue #1 with the fix commit and the
+  test evidence. The gate was already in `scripts/a1_repeats.py`; the issue was
+  stale, not the code. Next: merge the branch and publish the release.

@@ -121,11 +121,12 @@ results/                      dated evidence; see results/README.md
   already implemented.
 - Open a pull request from `chore/repo-housekeeping` to `main` and merge it with
   a merge commit. No squash, no rebase.
-- Tag `v0.2.0` on the merge commit and push the tag.
+- Update `PROGRESS.md` and `CHANGELOG.md` on `main` with the release and the next
+  project item.
+- Commit: `docs: record the v0.2.0 housekeeping release`
+- Tag `v0.2.0` on that release commit and push the tag.
 - Publish a GitHub release for `v0.2.0`; also publish the existing `v0.1.0` tag
   as a release so the project history has no gap.
-- Update `PROGRESS.md` with the release and the next project item.
-- Commit: `docs: record the v0.2.0 housekeeping release`
 - Checkpoint tag: `checkpoint-6-release`.
 
 ## Housekeeping
