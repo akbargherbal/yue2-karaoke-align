@@ -1100,6 +1100,55 @@ def fetch_uri(uri: str, dst: Path) -> None:
     tmp.replace(dst)
 
 
+def extract_tar_member(tar_path: Path, member_name: str, dst: Path) -> None:
+    dst = Path(dst)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(tar_path, "r:*") as tf:
+        try:
+            member = tf.getmember(member_name)
+        except KeyError as exc:
+            raise FileNotFoundError(
+                f"{member_name} not found in {tar_path}"
+            ) from exc
+        if not member.isfile():
+            raise ValueError(f"tar member is not a regular file: {member_name}")
+        src = tf.extractfile(member)
+        if src is None:
+            raise ValueError(f"could not read tar member: {member_name}")
+        tmp = dst.with_name(dst.name + ".part")
+        with open(tmp, "wb") as out:
+            shutil.copyfileobj(src, out)
+        tmp.replace(dst)
+
+
+def resolve_source_audio(row: dict, assets_root: Path, dst: Path) -> str:
+    """Fetch one source MP3 from local unpacked assets or the GCS tar."""
+    root = Path(assets_root)
+    tid = row["track_id"]
+    maqam = row.get("maqam")
+    if maqam:
+        local = root / "audio" / maqam / f"{tid}.mp3"
+        if local.is_file():
+            shutil.copy2(local, dst)
+            return str(local)
+    uri = row.get("audio_uri")
+    if uri and is_gcs(uri) and gcs_exists(uri):
+        fetch_uri(uri, dst)
+        return uri
+    if uri and not is_gcs(uri) and Path(uri).is_file():
+        fetch_uri(uri, dst)
+        return uri
+    if uri and is_gcs(uri) and maqam:
+        tar_uri = f"{uri.rsplit('/', 2)[0]}/{maqam}.tar"
+        local_tar = root / "audio" / f"{maqam}.tar"
+        if not local_tar.is_file():
+            fetch_uri(tar_uri, local_tar)
+        member = f"audio/{maqam}/{tid}.mp3"
+        extract_tar_member(local_tar, member, dst)
+        return f"{tar_uri}#{member}"
+    raise FileNotFoundError(f"source audio not found for {tid}")
+
+
 def publish_file_verified(local_path: Path, target_uri: str) -> dict:
     """Copy a finished local file to target and verify bytes/hash there."""
     src = Path(local_path)
@@ -1322,6 +1371,7 @@ def run_separation_queue(
     force: bool = False,
     dry_run: bool = False,
     work_dir: Path = DEFAULT_WORK_DIR,
+    assets_root: Path = DEFAULT_ASSETS_ROOT,
     separator=None,
 ) -> dict:
     """Process the resumable separation queue one track at a time."""
@@ -1370,7 +1420,7 @@ def run_separation_queue(
                                     dir=str(_temp_root(work_dir))))
         try:
             source = tmp / "source.mp3"
-            fetch_uri(row["audio_uri"], source)
+            resolve_source_audio(row, assets_root, source)
             actual_sha = sha256_file(source)
             if row.get("audio_sha256") and actual_sha != row["audio_sha256"]:
                 raise ValueError(
@@ -2037,6 +2087,7 @@ def cmd_separate(args) -> int:
         force=args.force,
         dry_run=args.dry_run,
         work_dir=Path(args.work_dir),
+        assets_root=Path(args.assets_root),
     )
     _print_json(summary)
     return summary.get("exit_code", 1)
@@ -2228,6 +2279,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("separate", help="run the resumable Demucs queue")
     p.add_argument("--derived-root", default=DEFAULT_DERIVED_ROOT)
     p.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR))
+    p.add_argument("--assets-root", default=str(DEFAULT_ASSETS_ROOT))
     p.add_argument("--device", default=None, help="Demucs device (default auto)")
     p.add_argument("--limit", type=int)
     p.add_argument("--max-minutes", type=float, default=0)

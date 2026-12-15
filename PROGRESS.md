@@ -4,8 +4,8 @@
 **Branch:** `feat/five-stars-enrichment`
 **Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
 **Release tag:** `v0.3.0` (after merge to `main`)
-**Last item:** workstream 3 — resumable `separate`/`align` queues, detached launcher, sync helper, status, and tests (checkpoint `enrich-workers-done`)
-**Next item:** workstream 4 — one-track GPU pilot (separate, upload, align from saved stem, resume-skip check)
+**Last item:** workstream 4 — one-track GPU pilot passed separation, upload, alignment, QA and resume-skip checks (checkpoint `enrich-pilot-done`)
+**Next item:** workstream 5 — separate all 177 tracks (resume from `stems.jsonl`, retry failures, verify all scratch stems)
 **Test:** `make check` — 47 passed; docs check — 201 local links, 0 problems
 **Open decision:** none.
 
@@ -122,3 +122,12 @@ the `derived/` manifests and local PID/log/exit files, then continue at
   tests for reconciliation, skip/resume, QA capture, launch PID/log/exit files,
   status counts, and one-way sync filtering. Tests: 47 passed; docs check:
   201 links, 0 problems. Tagged `enrich-workers-done`.
+- **2026-12-15 — workstream 4.** Ran `scripts/setup.sh --doctor` on the Tesla
+  T4 and piloted track `016ff6c5-d575-4c39-88a9-c6052fabc68c` through both
+  queues. Separation 21.517 s, vocal FLAC 21,893,155 bytes, upload 7.901 s;
+  alignment A1 9.2 s (queue wall 20.545 s), upload 12.534 s; 137/137 words,
+  coverage 0.971, on/off 2.69, intro ok, line mapping, 26 cues, repeat gate 0.
+  Second calls skipped both stages. Fixed source audio lookup to use the
+  unpacked local asset (with tar-member fallback) since GCS keeps MP3s only
+  inside the maqam tars. Updated report; tagged `enrich-pilot-done`. Tests:
+  47 passed; docs check: 201 links, 0 problems.

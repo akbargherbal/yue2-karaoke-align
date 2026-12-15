@@ -106,5 +106,34 @@ Implemented in `scripts/five_stars_pipeline.py`:
   manifests.
 
 Tests use tiny fake files with no models or audio. Tests: `make check` — 47
-passed; docs check — 201 local links, 0 problems. Next: workstream 4, one-track
-GPU pilot.
+passed; docs check — 201 local links, 0 problems.
+
+## Workstream 4 — one-track GPU pilot (2026-12-15)
+
+Checkpoint: `enrich-pilot-done`. Environment: `scripts/setup.sh --doctor` on a
+Tesla T4 (CUDA); pinned aligner model cached.
+
+Pilot track: `016ff6c5-d575-4c39-88a9-c6052fabc68c` (Kurd, 242.112 s).
+
+- **Separation:** 21.517 s on GPU; vocal FLAC 21,893,155 bytes, SHA-256
+  `3e482f1e9d9ccbeb0a0e5e913fdd5f280822325f986651f17944117b296f0e6c`.
+  Upload + remote size/MD5 verify: 7.901 s. A second `separate --limit 1`
+  skipped the verified done row and exited 0.
+- **Alignment:** A1 internal align time 9.2 s; queue wall 20.545 s including
+  process/model setup. Upload + verify of `words.json` (24,688 bytes, SHA-256
+  `505217d55ba96d7e75806380f3cd0677acbfdcb661014762b05c096bc5f78543`),
+  `song.srt` (3,030 bytes), and `song.vtt` (2,969 bytes): 12.534 s. A second
+  `align --limit 1` skipped the verified done row and exited 0.
+- **QA:** 137/137 words aligned; coverage 0.971; on/off ratio 2.69; monotone
+  starts; 0 overlaps; 0 zero-length words; intro ok; line mapping `line`;
+  26 line cues; repeat gate 0 suspected extra renditions; one warning (16 gaps
+  > 2.0 s, max 29.301 s). `A1-REPORT.md`, `words.json`, and the repeat gate
+  were inspected; the pilot passed its checks.
+- **Source audio fact:** GCS stores these MP3s only inside the maqam tars, not
+  as standalone `audio/<Maqam>/<track_id>.mp3` objects. The separation queue
+  now reads the verified unpacked local asset (with a tar-member fallback) and
+  checks `audio_sha256`; a test covers this path.
+- **Format:** FLAC kept. The 21.9 MB upload took 7.9 s, so stem size is not a
+  proven bottleneck; small-file upload time is mostly per-command latency.
+
+Next: workstream 5, separate all 177 tracks.

@@ -389,7 +389,7 @@ class FiveStarsPipelineTest(unittest.TestCase):
     def test_separation_queue_runs_and_skips_verified_done(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            derived, work, _fx = self._local_derived(tmp)
+            derived, work, fx = self._local_derived(tmp)
             stems = fsp.load_stage_manifest(str(derived), "stems", work)
             ajam = stems["track-ajam"]
             ajam_path = Path(ajam["artifact_uri"])
@@ -400,19 +400,27 @@ class FiveStarsPipelineTest(unittest.TestCase):
                 "bytes": len(b"existing-flac"),
                 "sha256": fsp.sha256_bytes(b"existing-flac"),
             })
+            # The per-track GCS URI does not exist on GCS; the queue must use
+            # the unpacked local asset layout.
+            stems["track-hijaz"]["audio_uri"] = (
+                "gs://example.invalid/audio/Hijaz/"
+                "track-hijaz.mp3"
+            )
             fsp.save_stage_manifest(stems, str(derived), "stems", work)
 
             calls = []
 
             def fake_separator(source: Path, out_flac: Path, device: str):
-                calls.append((source.name, device))
+                calls.append((source.name, source.read_bytes(), device))
                 out_flac.write_bytes(b"new-flac-bytes")
                 return out_flac
 
             summary = fsp.run_separation_queue(
                 str(derived), device="cpu", work_dir=work,
-                separator=fake_separator, max_failures=1,
+                assets_root=fx["root"], separator=fake_separator,
+                max_failures=1,
             )
+            self.assertEqual(calls[0][1], b"fake-mp3-hijaz-bytes-longer")
             self.assertEqual(summary["exit_code"], 0)
             self.assertEqual(summary["done"], 1)
             self.assertEqual(summary["skipped"], 1)
