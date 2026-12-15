@@ -1,5 +1,7 @@
 # PLAN.md — phased plan
 
+Status: **active** · last reviewed 2026-12-15
+
 Goal: produce **word-level timestamps** for the known lyrics of a YuE2 song
 (line/phrase-level is an acceptable fallback), good enough to drive a browser
 highlight player, **without** modifying the sibling project.
@@ -7,6 +9,19 @@ highlight player, **without** modifying the sibling project.
 Non-goals: changing training, datasets, `INFERENCE/run_one.sh`, `generate.py`,
 GCS, or the production inference path. Nothing here is wired into production
 unless Phase 6 is explicitly opened.
+
+The live checkpoint is [`PROGRESS.md`](PROGRESS.md). The document map is
+[`docs/README.md`](docs/README.md).
+
+## Current state (2026-12-15)
+
+| Track | State |
+|---|---|
+| **A — forced alignment after separation** | **shipping.** A0a, B2 and A1 are done; the 167-track matched corpus is complete |
+| **B — native extraction** | **not started.** Phase 0 (the tokenizer check) has not been run |
+| Accuracy | word-level validated; **no gold human timings**, so the aligner choice is a cost tie |
+| Player / viewer | A1 player done; score + karaoke viewer shipped 2026-11-27 |
+| Next cheap slice | Track B Phase 0 (CPU, ~30 min), or Track A gold anchors if accuracy must decide the model |
 
 ## The two solution families
 
@@ -17,15 +32,15 @@ unless Phase 6 is explicitly opened.
 | Certainty | **Validated at word level** on 8 real YuE2 renders; one aligner family; no gold MAE yet | Unproven; one hard gate (monotonicity) and one parity gate |
 | Fidelity to our tracks | Exact (runs on our WAVs) — *if* the vocal stem separates cleanly | Depends on runtime parity (Phase 3) |
 | Extra deps | Vocal separator (Demucs/MDX) + a forced aligner + a G2P lexicon for diacritized Arabic | The YuE2 Python reference + hooks, or a C++ patch |
-| Status | **Validated at word level on 8 real YuE2 renders; A1 batch pipeline done** (see below) | The thing being investigated |
+| Status | **Shipping.** A0 + B2 + A1 done; 167/167 matched tracks have SRT + VTT + words JSON | **Not started.** Phase 0 is the first step |
 
 The honest headline: **Track A works but is not the effortless win it looked
 like.** The ASR family already failed here; the forced-alignment family was
 tested, passed, and is now a CPU pipeline — with a speech-trained model on sung
 audio and no gold-anchor accuracy number. B is native but pays for it in
-instrumentation and runtime parity. Phase 0–2 remains the cheapest
-high-information remaining slice, and its Phase 2 readout also answers a
-separate question (where the pronunciation knowledge is applied).
+instrumentation and runtime parity. Phase 0–2 of B remains the cheapest
+high-information slice that has not been run, and its Phase 2 readout also
+answers a separate question (where the pronunciation knowledge is applied).
 
 ## Hardware
 
@@ -40,6 +55,8 @@ separate question (where the pronunciation knowledge is applied).
 ---
 
 ## Phase 0 — Tokenizer reality check  *(CPU, ~30 min)*
+
+**Status: not run (2026-12-15).**
 
 **Question:** does the model's tokenizer preserve the harakat as distinct
 tokens, or does it merge/drop them?
@@ -66,6 +83,8 @@ every later "alignment" as word-level at best.
 ---
 
 ## Phase 1 — Stand up the reference and prove we can capture  *(GPU, ~½–1 day)*
+
+**Status: not started.** It waits for Phase 0.
 
 **Goal:** run *one* generation through the **Python reference**
 (`m-a-p/YuE` / the `yue2` package) and prove attention (or hidden states) can be
@@ -97,6 +116,8 @@ question first.
 
 ## Phase 2 — Monotonicity test  *(GPU, ~½ day)*  ← **KILL GATE**
 
+**Status: not started.** It needs the Phase 1 capture.
+
 **Question:** is the AR attention from generated semantic frames back to lyric
 tokens *monotonic* (a readable left-to-right trace), or diffuse?
 
@@ -121,6 +142,8 @@ tokens *monotonic* (a readable left-to-right trace), or diffuse?
 
 ## Phase 3 — Parity decision  *(GPU, ~1–4 days)* ← **SCOPE GATE**
 
+**Status: not started.** It comes after a monotone Phase 2 result.
+
 **Question:** do the timings have to be for *our* LoRA renders, or is a
 base-model render acceptable as a proof?
 
@@ -130,11 +153,14 @@ base-model render acceptable as a proof?
   and rebuilding for the target GPU arch (~21 min cold build per the sibling's
   `docs/audiocpp_gpu_arch_builds.md`). This is the real cost and the real risk.
 
-**Artifact / proof:** a decision, recorded here.
+**Artifact / proof:** a decision, recorded here and in
+[`docs/decisions/`](docs/decisions/README.md).
 
 ---
 
 ## Phase 4 — Trace → timestamps  *(CPU, ~½ day)*
+
+**Status: Track B not started.** Track A already has an equivalent step.
 
 **Steps**
 1. Collapse the (possibly soft) frame→token path into per-token frame ranges.
@@ -145,7 +171,7 @@ base-model render acceptable as a proof?
 
 **Artifact / proof:** a subtitle file that plays in sync.
 
-> **Track A status (2026-10-21):** implemented end-to-end by
+> **Track A status (2026-12-15):** implemented end-to-end by
 > `scripts/a1_align_run.py` — word JSON (with lyric-line indices), line-level
 > VTT/SRT, player HTML, QA report. Track A uses the aligner's 20 ms CTC frames,
 > not Track B's 25 fps semantic frames; the frame→seconds step is already in
@@ -155,16 +181,20 @@ base-model render acceptable as a proof?
 
 ## Phase 5 — Browser player  *(CPU, ~½ day; parallelisable)*
 
-A single HTML page: audio element + lyrics with `<span>`s, a `timeupdate`
-handler that toggles a highlight class. Independent of alignment — build it now
-against hand-written timings to de-risk the fun part.
+**Status: done.** `scripts/a0_player.py` renders a self-contained page (inline
+timings, relative audio path, line breaks) and is called by A1. The optional
+score + karaoke viewer shipped on 2026-11-27; see
+[`docs/reference/SCORE-PLAYER.md`](docs/reference/SCORE-PLAYER.md).
 
-> **Done.** `scripts/a0_player.py` renders a self-contained page (inline
-> timings, relative audio path, line breaks) and is called by A1.
+A single HTML page: audio element + lyrics with `<span>`s, a `timeupdate`
+handler that toggles a highlight class. It is independent of alignment, which is
+why it could be built and tested early.
 
 ---
 
 ## Phase 6 — Integration  *(optional, do not start without a decision)*
+
+**Status: not started.**
 
 An opt-in producer that consumes the sibling's outputs (`out/<run>/*.wav` +
 `prompts/*_lyrics.txt`) and writes a sidecar next to them. It must **read only**,
@@ -176,17 +206,17 @@ and must not alter `run_one.sh` / `generate.py`.
 
 | Path | Effort | Certainty |
 |---|---|---|
-| A — forced alignment (Track A) | **done** (A0 + B2 + A1); ~2–4 days spent | **works at word level**; accuracy ceiling unmeasured |
-| B — native, base-model demo | ~3–5 days | medium |
-| B — native, our-LoRA faithful | ~1–2 weeks | low (C++/CUDA risk) |
+| A — forced alignment (Track A) | **done** (A0 + B2 + A1; 167-track corpus); ~2–4 days spent | **works at word level**; accuracy ceiling unmeasured |
+| B — native, base-model demo | ~3–5 days | medium; **not started** |
+| B — native, our-LoRA faithful | ~1–2 weeks | low (C++/CUDA risk); **not started** |
 | Player only | **done** (~½ day) | high |
 
 **Verdict:** Track A is the shipping path. It answers the original question
-(word-level karaoke timings on our renders) with a CPU-only pipeline. Track B
-is now an optional fidelity experiment, not the only route: its P0–P2 slice is
-still the cheap, high-information part and has dual value (it reveals *where*
-the pronunciation knowledge is applied). Phases 3+ are where it becomes a
-project.
+(word-level karaoke timings on our renders) with a CPU-only pipeline, and the
+matched corpus is closed. Track B is an optional fidelity experiment, not the
+only route: its P0–P2 slice is still the cheap, high-information part and has
+dual value (it reveals *where* the pronunciation knowledge is applied). Phases
+3+ are where it becomes a project.
 
 ## Track A — post-hoc alignment (validated, shipping)
 
@@ -211,18 +241,25 @@ training run, unlike every GPU phase of Track B. Protocol:
   survivors agreed to ~0.02 s. Decision:
   [results/BENCH-FINDINGS.md](results/BENCH-FINDINGS.md).
 - **A1 (2026-10-21): batch pipeline** — `scripts/a1_align_run.py` consumes a run
-  directory and emits word JSON + line-level VTT/SRT + player + QA report.
-  Protocol: [docs/runbooks/A1-RUNBOOK.md](docs/runbooks/A1-RUNBOOK.md).
+  directory and emits word JSON + line-level VTT/SRT + player + QA report. It
+  ran on a real 4-song YuE2 run: 4/4 songs, 570 words, 0 silent-intro
+  violations (`results/a1/yue2-real/`). Protocol:
+  [docs/runbooks/A1-RUNBOOK.md](docs/runbooks/A1-RUNBOOK.md).
+- **Corpus (2026-10-29): complete** — 167/167 matched in-scope tracks have SRT
+  + VTT + words JSON; 506 objects under `SRT/v1/` across five runs, verified
+  against GCS. Catalog: [results/corpus/CORPUS.md](results/corpus/CORPUS.md).
+- **Repeat gate (2026-11-18):** `scripts/a1_repeats.py` flags a line the singer
+  repeats more often than the sheet lists it, instead of letting the aligner
+  stretch neighbouring words silently.
 
 **Remaining Track A work:** gold anchors if the model choice needs to be
 settled by accuracy rather than cost, and a listen-through of the weakest real
 song (song 4, on/off 1.73, coverage 0.912). A2 (a singing-trained acoustic
-model) remains optional. The batch pipeline has now run on a real 4-song YuE2
-run directory: 4/4 songs, 570 words, 0 silent-intro violations
-(`results/a1/yue2-real/`).
+model) remains optional.
 
-For choosing the acoustic model itself: [docs/plans/BENCH-PLAN.md](docs/plans/BENCH-PLAN.md)
-(metric design, shortlist, Colab procedure, decision rule).
+For choosing the acoustic model itself:
+[docs/plans/BENCH-PLAN.md](docs/plans/BENCH-PLAN.md) (metric design, shortlist,
+Colab procedure, decision rule).
 
 ## Risk register
 
@@ -235,4 +272,5 @@ For choosing the acoustic model itself: [docs/plans/BENCH-PLAN.md](docs/plans/BE
 | Attention is diffuse, not monotone | P2 | Kill gate → probe (2b) or stop |
 | C++/CUDA patch + arch build cost | P3 | Scope decision; only if faithful timings are required |
 | The two runtimes don't reproduce each other | P3 | Accepted limitation, documented |
+| A repeated line is absorbed silently | A1 | `scripts/a1_repeats.py` flags it; the many-to-one fix is still a design ([A1-EXPANDER](docs/plans/A1-EXPANDER.md)) |
 | Grabbing the GPU while training runs | any GPU phase | `nvidia-smi` first; own session |

@@ -3,8 +3,8 @@
 **Updated:** 2026-12-15
 **Branch:** `chore/repo-housekeeping`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
-**Last item:** 2 — decision log
-**Next item:** 3 — refresh the root README and PLAN to the 2026-12-15 state
+**Last item:** 3 — refresh the root README and roadmap
+**Next item:** 4 — freeze archived snapshots and fix stale status lines
 **Test:** `python3 -m unittest discover -s tests` — 24 passed; local Markdown links — 0 broken
 **Open decision:** none
 
@@ -39,3 +39,8 @@ Continue at **Next item**. Do not redo finished items.
   forced alignment, the two-stem cache, the production aligner and the docs
   layout, with evidence links and a template. Linked the log from
   `docs/README.md`. Tests: 24 passed; links: 0 broken.
+- **2026-12-15 — item 3.** Rewrote the root README around the current state:
+  167/167 corpus, shipped viewer, Track B unstarted, no gold anchors. Updated
+  PLAN.md with a current-state table and explicit phase statuses; Track A is
+  marked shipping, Track B not started. Replaced the stale 2026-10-21 status
+  blocks instead of adding a second version. Tests: 24 passed; links: 0 broken.
