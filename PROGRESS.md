@@ -1,29 +1,34 @@
 # PROGRESS
 
 **Updated:** 2026-12-15
-**Branch:** `main`
-**Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
-**Release tag:** `v0.2.0`
-**Last item:** housekeeping — added the detached long-running jobs rule to `AGENTS.md`
-**Next item:** start workstream 1 on a fresh GPU VM: create branch and baseline tag, fetch and verify Five Stars assets
-**Test:** `make check` — 32 passed; docs check — 196 local links, 0 problems
-**Open decision:** none; the plan is ready to run on a new GPU VM.
+**Branch:** `feat/five-stars-enrichment`
+**Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
+**Release tag:** `v0.3.0` (after merge to `main`)
+**Last item:** workstream 1 — bootstrap, fetch and verify Five Stars assets (checkpoint `enrich-assets-done`)
+**Next item:** workstream 2 — attach metadata and symbolic timing to `/content/177_abc_lyrics_dataset_enriched.pkl`
+**Test:** `make check` — 38 passed; docs check — 199 local links, 0 problems
+**Open decision:** none.
 
-Plan (complete, archived): [`docs/archive/2026-12/2026-12-15-repo-housekeeping.md`](docs/archive/2026-12/2026-12-15-repo-housekeeping.md)
+Plan (active): [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md)
+Earlier plan (complete, archived): [`docs/archive/2026-12/2026-12-15-repo-housekeeping.md`](docs/archive/2026-12/2026-12-15-repo-housekeeping.md)
 
 ## Resume
 
 ```bash
 git fetch
-git switch main
+git switch feat/five-stars-enrichment
 git pull
 git log --oneline -10
 cat PROGRESS.md
-python3 -m unittest discover -s tests
-python3 scripts/check_docs.py
+make check
+gcloud auth list --filter=status:ACTIVE --format="value(account)"
+gcloud storage ls gs://akbar-december-2024-backup/arabmaqamrock/datasets/five_stars/v1/derived/
+ls -l work/run/ 2>/dev/null || true
 ```
 
-Continue at **Next item**. Do not redo finished items.
+For the full fresh-VM protocol, follow the plan's Housekeeping section: check
+the `derived/` manifests and local PID/log/exit files, then continue at
+**Next item**. Do not redo finished items.
 
 ## Log
 
@@ -89,3 +94,17 @@ Continue at **Next item**. Do not redo finished items.
   under `work/run/` and `work/logs/`, check progress from those files and the
   durable manifest, and remember that detaching survives a closed session but
   not a dead VM. Tests: 32 passed; docs check: 196 links, 0 problems.
+- **2026-12-15 — workstream 1.** Created branch
+  `feat/five-stars-enrichment` and baseline tag
+  `pre-five-stars-enrichment-2026-12-15`; push access confirmed. Added
+  `scripts/five_stars_pipeline.py` (`fetch-assets`, `unpack-assets`,
+  `verify-assets`, `init-derived`, `bootstrap`) and
+  `tests/test_five_stars_pipeline.py`. Downloaded the four audio tars,
+  `transcripts.zip`, `SHA256SUMS` and the corpus manifest into
+  `/content/five_stars_assets/`; unpacked and verified 4/4 tar hashes,
+  177/177 MP3 sizes and hashes, 177 transcript folders, 177/177 `meta.json`
+  status ok, 177/177 ABC byte matches, duration matches, and 1,593/1,593
+  sidecars. Created `derived/` README and two 177-row pending manifests on GCS.
+  Original pickle untouched. Added the metadata-only report
+  `results/five-stars-enrichment.md`; tagged `enrich-assets-done`. Tests:
+  38 passed; docs check: 199 links, 0 problems.
