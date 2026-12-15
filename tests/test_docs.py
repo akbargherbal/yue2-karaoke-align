@@ -70,6 +70,16 @@ class CheckDocsTest(unittest.TestCase):
                 problems,
             )
 
+    def test_prototypes_index_needs_status_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base_tree(root)
+            write(root, "prototypes/README.md", "# Prototypes\n\nNo status.\n")
+            problems = check_docs.check(root)
+            self.assertTrue(
+                any("prototypes/README.md" in p for p in problems), problems
+            )
+
     def test_archive_needs_freeze_banner(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

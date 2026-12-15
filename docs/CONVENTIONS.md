@@ -14,6 +14,7 @@ They apply to every `.md` file in the repository, including the root files.
 | `docs/plans/` | active or proposed work, with gates and scope | yes, while the work is live |
 | `docs/decisions/` | one settled choice per numbered record | no; supersede it instead |
 | `docs/archive/` | dated snapshots kept for the record | **no** |
+| `prototypes/` | one small check per folder, with its own README | yes, while the question is open |
 | `results/` | dated evidence that supports a claim | no; add a new dated result |
 | root | orientation (`README`), roadmap (`PLAN`), live state (`PROGRESS`) and legal files | yes |
 
@@ -36,6 +37,7 @@ Use one of these words:
 | **complete** | the work it describes is finished; kept as the record |
 | **proposed** | not started or not approved |
 | **accepted** | a decision or contract that is in force |
+| **template** | a form to copy, not a live document |
 | **superseded** | replaced; the status line names the replacement |
 
 Archived documents get a freeze banner instead (see §5). A date is required.
@@ -55,11 +57,16 @@ Archived documents get a freeze banner instead (see §5). A date is required.
 ## 4. Lifecycle
 
 ```
-proposal (plans/) → active work (runbooks/ + plans/)
+proposal (plans/) → cheap check (prototypes/)
+                  → active work (runbooks/ + plans/)
                   → result (results/ or a report)
                   → decision (decisions/) if a choice is settled
                   → archive (archive/YYYY-MM/) when the snapshot is no longer current
 ```
+
+A prototype is a trial, not a product. If it answers the question, the recipe
+can stay in `prototypes/` and the proof goes to `results/`; if it becomes real
+work, it graduates to `scripts/` and gets a runbook.
 
 - A plan that finishes becomes a runbook, a result, a decision, or an archived
   plan. It does not stay in `plans/` pretending to be active.
@@ -116,6 +123,9 @@ Then:
 2. update `docs/README.md` if a document was added, moved or archived;
 3. update `PROGRESS.md` with the last item, the next item and the test result;
 4. run `python3 -m unittest discover -s tests`.
+
+`make check` runs the docs check and the tests together. It needs only Python 3,
+so it works on a small box with no venv and no models.
 
 ## 9. Commit shape
 

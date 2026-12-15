@@ -98,8 +98,10 @@ def status_candidates(root: Path) -> list[Path]:
     docs = [p for p in (root / "docs").rglob("*.md") if p.is_file()]
     roots = [root / name for name in ROOT_STATUS_FILES if (root / name).exists()]
     results = [p for p in (root / "results").glob("*.md") if p.is_file()]
+    prototypes = [p for p in (root / "prototypes").glob("*.md") if p.is_file()]
     index = root / "index" / "lyrics" / "README.md"
-    return sorted(set(docs + roots + results + ([index] if index.exists() else [])))
+    extra = prototypes + ([index] if index.exists() else [])
+    return sorted(set(docs + roots + results + extra))
 
 
 def check_status(root: Path) -> list[str]:

@@ -8,6 +8,19 @@ tags, not package releases.
 
 ## [Unreleased]
 
+### Added
+
+- `docs/plans/TEMPLATE.md`, a one-page plan template with a cheapest-check and
+  stop-rule section.
+- `prototypes/`, a home for small checks: one folder per question, five-part
+  README, no audio or weights.
+- `make check`, which runs the docs check and the tests with Python 3 only.
+- README sections "Start something new" and "What runs on a small box".
+
+### Changed
+
+- `scripts/check_docs.py` also scans the prototypes index for a status line.
+
 ## [0.2.0] - 2026-12-15
 
 Repository and documentation housekeeping. No alignment behaviour changed.

@@ -11,6 +11,9 @@ The folder is split by what a document is *for*, not by date.
 - **decisions/** — settled choices and the reasons behind them.
 - **archive/** — frozen dated snapshots. Do not update these.
 
+Small checks live outside `docs/`, in [`prototypes/`](../prototypes/README.md).
+Each folder there is one narrow question, not a second pipeline.
+
 ## Start here by task
 
 | If you want to... | Read |
@@ -28,6 +31,7 @@ The folder is split by what a document is *for*, not by date.
 | use the score + karaoke viewer | [SCORE-PLAYER.md](reference/SCORE-PLAYER.md) |
 | plan the cross-repo timed transcript | [CROSS-PROJECT.md](plans/CROSS-PROJECT.md) |
 | see the 2026-10-28/29 corpus result | [results/README.md](../results/README.md) (evidence index) |
+| start a new idea | [plans/TEMPLATE.md](plans/TEMPLATE.md) and the [prototype rules](../prototypes/README.md) |
 | see why a choice was made | [decisions/README.md](decisions/README.md) |
 | see how this relates to the sibling repo | [PARENT-CONTEXT.md](reference/PARENT-CONTEXT.md) |
 
@@ -43,6 +47,7 @@ The folder is split by what a document is *for*, not by date.
 | [CHANGELOG.md](../CHANGELOG.md) | release history | current |
 | [AGENTS.md](../AGENTS.md) | agent rules | active |
 | [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) | legal | active |
+| [prototypes/README.md](../prototypes/README.md) | small checks | active index |
 
 ### reference/
 
@@ -70,6 +75,7 @@ The folder is split by what a document is *for*, not by date.
 | [BENCH-PLAN.md](plans/BENCH-PLAN.md) | method; B2 done, gold anchors open | how to compare acoustic models |
 | [A1-EXPANDER.md](plans/A1-EXPANDER.md) | proposed, not implemented | compact lyric sheets → expander design |
 | [CROSS-PROJECT.md](plans/CROSS-PROJECT.md) | planning note, not started | timed transcripts across three repos |
+| [TEMPLATE.md](plans/TEMPLATE.md) | template | copy this to start a new plan |
 
 ### decisions/
 

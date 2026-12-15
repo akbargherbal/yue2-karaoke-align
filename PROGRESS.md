@@ -4,9 +4,9 @@
 **Branch:** `main`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
 **Release tag:** `v0.2.0`
-**Last item:** 6 — housekeeping merged in PR #2, issue #1 closed, `v0.2.0` released; the completed plan is archived
-**Next item:** Track B Phase 0 — the tokenizer reality check (CPU, ~30 min)
-**Test:** `python3 -m unittest discover -s tests` — 31 passed; `python3 scripts/check_docs.py` — 185 local links, 0 problems
+**Last item:** 7 — a plain route to start a new idea, and a cost table for a small box
+**Next item:** Track B Phase 0 — the tokenizer reality check (CPU, ~30 min), or whichever prototype you start next
+**Test:** `make check` — 32 passed; docs check — 194 local links, 0 problems
 **Open decision:** project direction after housekeeping. `PLAN.md` recommends Phase 0; the alternative is Track A gold anchors.
 
 Plan (complete, archived): [`docs/archive/2026-12/2026-12-15-repo-housekeeping.md`](docs/archive/2026-12/2026-12-15-repo-housekeeping.md)
@@ -65,3 +65,11 @@ Continue at **Next item**. Do not redo finished items.
   tag as a release too. Then moved the completed plan to
   `docs/archive/2026-12/` behind a freeze banner, so `docs/plans/` holds only
   open work. Tests: 31 passed; docs check: 185 links, 0 problems.
+- **2026-12-15 — item 7.** Added `docs/plans/TEMPLATE.md`, a one-page plan
+  template that asks for the cheapest check and the stop rule. Added
+  `prototypes/` with its rules: one folder per question, a five-part README, no
+  audio or weights. Added a `Makefile` so `make check` runs the docs check and
+  the tests in about two seconds with no venv. README now has "Start something
+  new" and a table of what a small box can actually run. `check_docs.py` also
+  scans the prototypes index. Tests: 32 passed; docs check: 194 links, 0
+  problems.

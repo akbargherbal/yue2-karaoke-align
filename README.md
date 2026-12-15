@@ -24,7 +24,7 @@ generation itself is still an unstarted experiment.
 | Player | word-highlighting HTML from A1; optional score + karaoke viewer shipped 2026-11-27 |
 | **Track B** — native extraction | **not started.** The tokenizer check (Phase 0) has not been run |
 | Accuracy | word-level validated; **no gold human timings yet**, so the model choice is a cost tie, not an accuracy verdict |
-| Tests | 31 pass (`python3 -m unittest discover -s tests`), including the docs check |
+| Tests | 32 pass (`make check`), including the docs check |
 
 What is left is quality, not coverage: gold anchors, a listen-through of the
 weakest songs, and the optional Track B slice. The live checkpoint is
@@ -41,6 +41,36 @@ weakest songs, and the optional Track B slice. The live checkpoint is
 | run the batch alignment | [`docs/runbooks/A1-RUNBOOK.md`](docs/runbooks/A1-RUNBOOK.md) |
 | know why the routes were chosen | [`docs/decisions/`](docs/decisions/README.md) |
 | see the evidence | [`results/README.md`](results/README.md) |
+| start a new idea | [`docs/plans/TEMPLATE.md`](docs/plans/TEMPLATE.md) and [`prototypes/`](prototypes/README.md) |
+
+## Start something new
+
+Write the plan first. One page is enough. The template asks for the cheapest
+check, and that is the part worth reading.
+
+1. Copy [`docs/plans/TEMPLATE.md`](docs/plans/TEMPLATE.md) to
+   `docs/plans/YYYY-MM-DD-short-name.md`.
+2. Try the cheapest check in `prototypes/YYYY-MM-DD-short-name/`. A rough
+   script is fine; commit the recipe and the small output, not the audio.
+3. Put anything a document will cite in `results/`.
+4. When it is done: a decision, a runbook, a result, or an archived plan. See
+   [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) §4.
+
+If the idea is only a thought, keep it in the plan's **Why now** section. Do not
+open a folder until there is a question to test.
+
+## What runs on a small box
+
+| Task | Needs | Cost |
+|---|---|---|
+| `make check` | Python 3 only | about 2 seconds |
+| docs link check | Python 3 only | under a second |
+| tokenizer check (Track B Phase 0) | `tiktoken` + the tokenizer file | seconds, once the file is on disk |
+| A1 on one song | PyTorch, Demucs, the ~1.2 GB aligner | minutes per song on CPU, longer on one thread |
+| Track B Phases 1–3 | a GPU | not possible on a small VM |
+
+Reading, editing and checking the repo never needs a GPU. Model runs wait
+until the box has the power.
 
 ## Quick start
 
@@ -162,12 +192,14 @@ CHANGELOG.md                  release-level history
 AGENTS.md                     rules for agents working here
 THIRD_PARTY_NOTICES.md        attribution for adapted third-party code
 LICENSE                       MIT
+Makefile                      `make check`: docs check + tests, no venv needed
 docs/README.md                the document map (start here for docs)
 docs/decisions/               one settled choice per numbered record
 docs/reference/               explainers and contracts
 docs/runbooks/                procedures, including A0 and A1
-docs/plans/                   active or proposed work
+docs/plans/                   active or proposed work; TEMPLATE.md starts one
 docs/archive/                 frozen dated snapshots
+prototypes/                   one small check per folder; see its README
 bench/                        candidate models and the benchmark song set
 index/lyrics/                 committed 236-row inventory, title map, readiness
 results/                      dated evidence; see results/README.md
