@@ -36,6 +36,21 @@ The test: the owner should never have to ask what a sentence means.
 - If context runs low: finish the commit, run the tests, push, and write the
   next item into `PROGRESS.md`.
 
+## Long-running jobs
+
+- Run long jobs detached so they survive the OpenCode session closing:
+  `setsid nohup <command> > <log> 2>&1 < /dev/null &` (plus `disown` where
+  available). Write the process ID to `work/run/<name>.pid`. Write the final
+  exit code to `work/run/<name>.exit` and print `EXIT=<code>` in the log.
+- Do not run a full batch as a foreground tool call. Start it, return the
+  process ID and log path, then check progress later.
+- Use `python -u` so log lines show up as the job runs. When asked how a job is
+  doing, check the process ID, log tail, exit file, and the durable
+  checkpoint/manifest.
+- Detaching protects against a closed session, not a dead or deleted VM. Save
+  progress to durable storage after each item so a new VM can resume without
+  redoing finished work.
+
 ## Before you push to GitHub
 
 - You check the docs you changed in this session. Not every `.md` file, only

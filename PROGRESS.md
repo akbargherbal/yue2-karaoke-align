@@ -4,7 +4,7 @@
 **Branch:** `main`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
 **Release tag:** `v0.2.0`
-**Last item:** plan — Five Stars dataset enrichment with resumable GCS queues and scratch stems
+**Last item:** housekeeping — added the detached long-running jobs rule to `AGENTS.md`
 **Next item:** start workstream 1 on a fresh GPU VM: create branch and baseline tag, fetch and verify Five Stars assets
 **Test:** `make check` — 32 passed; docs check — 196 local links, 0 problems
 **Open decision:** none; the plan is ready to run on a new GPU VM.
@@ -84,3 +84,8 @@ Continue at **Next item**. Do not redo finished items.
   long batches use `setsid`/`nohup`, PID/log/exit files under `work/run/` and
   `work/logs/`, and a `status` command, so closing the OpenCode session does
   not stop them. Tests: 32 passed; docs check: 196 links, 0 problems.
+- **2026-12-15 — AGENTS rule.** Added a "Long-running jobs" rule to `AGENTS.md`:
+  start full batches detached with `setsid`/`nohup`, write PID/log/exit files
+  under `work/run/` and `work/logs/`, check progress from those files and the
+  durable manifest, and remember that detaching survives a closed session but
+  not a dead VM. Tests: 32 passed; docs check: 196 links, 0 problems.
