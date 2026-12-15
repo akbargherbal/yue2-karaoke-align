@@ -1,6 +1,10 @@
 # Repo housekeeping — plan (2026-12-15)
 
-Status: **active** · started 2026-12-15 · branch `chore/repo-housekeeping`
+> **Archived 2026-12-15.** Frozen completed plan. Do not update.
+> Outcome: [v0.2.0](https://github.com/akbargherbal/yue2-karaoke-align/releases/tag/v0.2.0) and
+> [decision 0004](../../decisions/0004-documentation-layout.md).
+
+Status: **complete** · 2026-12-15 · archived after the `v0.2.0` release
 Baseline tag: `pre-housekeeping-2026-12-15` (commit `088d483`)
 Release tag: `v0.2.0`, on `main`, after the branch is merged.
 

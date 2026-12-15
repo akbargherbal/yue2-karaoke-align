@@ -70,7 +70,6 @@ The folder is split by what a document is *for*, not by date.
 | [BENCH-PLAN.md](plans/BENCH-PLAN.md) | method; B2 done, gold anchors open | how to compare acoustic models |
 | [A1-EXPANDER.md](plans/A1-EXPANDER.md) | proposed, not implemented | compact lyric sheets → expander design |
 | [CROSS-PROJECT.md](plans/CROSS-PROJECT.md) | planning note, not started | timed transcripts across three repos |
-| [2026-12-15-repo-housekeeping.md](plans/2026-12-15-repo-housekeeping.md) | active | this repo's documentation and git housekeeping |
 
 ### decisions/
 

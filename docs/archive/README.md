@@ -18,6 +18,7 @@ what replaced it.
 | [COLAB_HANDOFF_PROMPT.md](2026-10/COLAB_HANDOFF_PROMPT.md) | 2026-10-15 | one-time handoff for the model benchmark | [BENCH-PLAN.md](../plans/BENCH-PLAN.md) |
 | [COLAB_DUEL_PROMPT.md](2026-10/COLAB_DUEL_PROMPT.md) | 2026-10-15 | one-time prompt for the two-model duel | [BENCH-FINDINGS.md](../../results/BENCH-FINDINGS.md) |
 | [VIEWER-UI-PLAN.md](2026-11/VIEWER-UI-PLAN.md) | 2026-11-27 | design brief and shipped result for the viewer redesign | [SCORE-PLAYER.md](../reference/SCORE-PLAYER.md) |
+| [2026-12-15-repo-housekeeping.md](2026-12/2026-12-15-repo-housekeeping.md) | 2026-12-15 | completed docs and git housekeeping plan | [decision 0004](../decisions/0004-documentation-layout.md) and the [`v0.2.0` release](https://github.com/akbargherbal/yue2-karaoke-align/releases/tag/v0.2.0) |
 
 The stem run report is not in this folder. It is evidence, so it lives at
 [`results/STEM-RUN-2026-10-28.md`](../../results/STEM-RUN-2026-10-28.md).

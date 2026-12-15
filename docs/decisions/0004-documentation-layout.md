@@ -38,4 +38,4 @@ checks the links, the status lines and the files named in the notices.
 
 - [Documentation conventions](../CONVENTIONS.md).
 - [Documentation map](../README.md).
-- [Housekeeping plan](../plans/2026-12-15-repo-housekeeping.md).
+- [Housekeeping plan](../archive/2026-12/2026-12-15-repo-housekeeping.md).
