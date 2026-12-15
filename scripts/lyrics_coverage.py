@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lyrics coverage audit — which audio tracks have a usable lyric sheet?
 
-This is the L0–L4 tool from `docs/CROSS-PROJECT.md`. It does **not** align
+This is the L0–L4 tool from `docs/plans/CROSS-PROJECT.md`. It does **not** align
 anything and it does not copy lyric text into its outputs. It builds:
 
     work/lyrics/inventory.csv     one row per audio track

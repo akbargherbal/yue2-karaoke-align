@@ -1,5 +1,7 @@
 # BENCH-PLAN.md — pick the best acoustic model for our songs
 
+Status: **active method** · B2 complete 2026-10-15; gold anchors open
+
 Goal: choose the acoustic model (and settings) that gives the **best word-level
 alignment on our audio for the least hardware**, using evidence from our own
 songs rather than model cards.

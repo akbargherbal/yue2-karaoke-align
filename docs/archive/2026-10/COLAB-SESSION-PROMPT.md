@@ -1,5 +1,8 @@
 # COLAB-SESSION-PROMPT.md — prompt to paste into the Colab session
 
+> **Archived 2026-12-15.** Frozen one-time handoff prompt. Do not update.
+> Current procedure: [STEM-BATCH-RUNBOOK.md](../../runbooks/STEM-BATCH-RUNBOOK.md).
+
 Copy the block below into the first message of the OpenCode session running on
 Google Colab. It is self-contained: goal, state, hard rules, commands, resume
 protocol, and reporting format.
@@ -19,9 +22,9 @@ checkpoint بعد كل تراك، بحيث لا نخسر الشغل إذا ان�
 لا SRT في هذه الجلسة (المرحلة التالية).
 
 ## اقرأ أولًا
-- docs/STEM-BATCH-RUNBOOK.md  (التشغيل، الفشل، الاستئناف)
-- docs/STEM-CACHE.md          (عقد الجذرين، الـmanifest، التسمية)
-- docs/CROSS-PROJECT.md       (السياق فقط)
+- docs/runbooks/STEM-BATCH-RUNBOOK.md  (التشغيل، الفشل، الاستئناف)
+- docs/reference/STEM-CACHE.md          (عقد الجذرين، الـmanifest، التسمية)
+- docs/plans/CROSS-PROJECT.md       (السياق فقط)
 لا تعِد تصميم أي شيء؛ نفّذ العقد كما هو.
 
 ## الحالة الحالية

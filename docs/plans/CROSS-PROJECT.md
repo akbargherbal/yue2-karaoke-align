@@ -1,8 +1,9 @@
 # CROSS-PROJECT.md — timed lyric transcripts across three repos
 
-Status: **planning note, 2026-10-28.** This document contains no new accuracy
-claims. Numbers marked *measured* were observed in the clones on 2026-10-28 and
-are reproducible from the stated inputs; everything else is a plan.
+Status: **proposed** · planning note, last reviewed 2026-12-15 · not started.
+This document contains no new accuracy claims. Numbers marked *measured* were
+observed in the clones on 2026-10-28 and are reproducible from the stated
+inputs; everything else is a plan.
 
 Related repos (read-only for this project):
 
@@ -29,7 +30,7 @@ lyric sheet ──┘                                  │
 
 Why **forced** alignment and not ASR: the text is known, so the aligner cannot
 invent words. The failure mode is wrong timing, not wrong content. That is the
-whole argument in [`ROUTE-A.md`](ROUTE-A.md), and it is what makes this usable as
+whole argument in [`ROUTE-A.md`](../reference/ROUTE-A.md), and it is what makes this usable as
 a *transcription* source: every emitted token is a token we supplied.
 
 The player (`a0_player.py`) is a **debugging/inspection surface**, not the goal.
@@ -87,7 +88,7 @@ text; this repo owns the time axis. The dataset is the join.
 - Production aligner: `akbargherbal/wav2vec2-large-xlsr-53-arabic`, pinned in
   `bench/models.lock` at `4ca1c9c6ac85…`.
 - Validated on 8 real YuE2 renders (100 % monotone, 8/8, no silent-intro
-  violations). See [`ROUTE-A.md`](ROUTE-A.md) §5 and `results/`.
+  violations). See [`ROUTE-A.md`](../reference/ROUTE-A.md) §5 and `results/`.
 - One real pop song was already aligned outside the YuE2 corpus:
   `results/a1/elissa/elissa_maktooba_leek.*` — 204/204 words, coverage 1.00,
   on/off 1.74, 2 QA warnings, 87.2 s alignment for a 317.1 s track (CPU).
@@ -198,7 +199,7 @@ mapping** (see §5), after which `track_id` becomes the dataset key.
 - lyrics repo: Arabic-ratio filter, Persian/Urdu/Kurdish exclusion, dedupe,
   artist-alias merge (`scripts/merge_corpus.py`);
 - this repo: `[Lyrics]` extraction, section-tag removal, one-sung-line-per-line
-  rules (`scripts/a0_lyrics.py`, `docs/A1-RUNBOOK.md`);
+  rules (`scripts/a0_lyrics.py`, `docs/runbooks/A1-RUNBOOK.md`);
 - captioning: lyric eligibility / instrumental flags.
 
 Three implementations of “turn an Arabic lyric document into clean sung text”.
@@ -309,7 +310,7 @@ Rules:
 
 ### 5.3 Committed index (v1, machine-seeded)
 
-L0–L4 outputs are committed under [`index/lyrics/`](../index/lyrics/) because
+L0–L4 outputs are committed under [`index/lyrics/`](../../index/lyrics) because
 `work/` is gitignored and the tables are costly to rebuild: `inventory.csv`,
 `lyrics_index.csv`, `title_map.csv`, `coverage.csv`, `readiness.csv`,
 `summary.json` (236-track superset; no lyric text, titles only). See that
@@ -329,7 +330,7 @@ matching, is now the binding constraint.**
 `title_map.csv` in that snapshot is **v2 (human-adjudicated)**: 54 rows
 reviewed, `reviewer`/`reviewed_at` filled, 45 `match` + 9 `no_match`; the 5
 remaining `ambiguous` rows are long tracks outside the scope. The browser flow
-that produced it is specified in [`REVIEW-APP.md`](REVIEW-APP.md).
+that produced it is specified in [`REVIEW-APP.md`](../runbooks/REVIEW-APP.md).
 
 ---
 
@@ -497,7 +498,7 @@ GPU is the single biggest wall-clock lever; measure one track on the target GPU
 before extrapolating.
 
 **Separate once, align many times.** The one-time GPU pass and its storage
-contract are in [`STEM-CACHE.md`](STEM-CACHE.md): **two stems** (`vocals` +
+contract are in [`STEM-CACHE.md`](../reference/STEM-CACHE.md): **two stems** (`vocals` +
 `instrumental`), content-addressed, FLAC, private GCS, with a JSONL manifest.
 A1 must consume the cache with `--skip-separation`; it must not re-run Demucs
 for every alignment run.

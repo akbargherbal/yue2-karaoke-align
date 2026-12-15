@@ -1,7 +1,7 @@
 # index/lyrics — the lyric identity index (v2)
 
 Status: **committed snapshot, 2026-10-28, v2 = human review applied.** The 54
-`ambiguous` rows were adjudicated in the browser app (`docs/REVIEW-APP.md`):
+`ambiguous` rows were adjudicated in the browser app (`docs/runbooks/REVIEW-APP.md`):
 **45 `match`, 9 `no_match`**, 0 left unsure. The 5 remaining `ambiguous` rows are
 long live/concert tracks outside the active scope.
 
@@ -83,7 +83,7 @@ the reviewer's note.
   never an in-place rewrite of history;
 - `not_applicable` is for instrumentals and `(Music)` entries only.
 
-Rules are in [`docs/CROSS-PROJECT.md`](../../docs/CROSS-PROJECT.md) §5.2.
+Rules are in [`docs/plans/CROSS-PROJECT.md`](../../docs/plans/CROSS-PROJECT.md) §5.2.
 
 ## Provenance
 

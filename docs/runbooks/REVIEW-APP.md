@@ -1,7 +1,8 @@
 # REVIEW-APP.md — browser review of the title map (L2), local server
 
-Status: **plan, 2026-10-28.** Nothing here is built yet except the review sheet
-(`scripts/lyrics_review.py`). This document is the spec for the app.
+Status: **implemented** · last reviewed 2026-12-15. The review sheet, card
+builder, local server and export are built and tested. The only pending step is
+the reviewer's browser pass through IDE port forwarding (§13).
 
 Goal: turn human adjudication of `title_map.csv` from "edit a CSV" into
 **one question per card, one click per answer**, with the audio in the same tab

@@ -67,11 +67,11 @@ retrying with the other family.
   lyrics, and inspected the result. A0a (Suno proxy) passed; B2 repeated it on
   **8 real YuE2 renders** with 6 models, eliminating MMS-1b (silent-intro
   violations 8/8), the Egyptian model (collapsed) and the phoneme model
-  (inverted energy). Results: [../results/A0-FINDINGS.md](../results/A0-FINDINGS.md),
-  [../results/BENCH-FINDINGS.md](../results/BENCH-FINDINGS.md).
+  (inverted energy). Results: [../results/A0-FINDINGS.md](../../results/A0-FINDINGS.md),
+  [../results/BENCH-FINDINGS.md](../../results/BENCH-FINDINGS.md).
 - **A1 — harden. DONE.** Batch over a run directory, QA gates, line-level
   WebVTT/SRT + word JSON, player attached, run report. `scripts/a1_align_run.py`;
-  protocol [A1-RUNBOOK.md](A1-RUNBOOK.md).
+  protocol [A1-RUNBOOK.md](../runbooks/A1-RUNBOOK.md).
 - **A2 — only if needed.** Improve the lexicon/acoustic model; or train a
   domain (singing) aligner from our own audio+text pairs. Still open, and still
   optional: the failure mode it would fix is accuracy at melisma, not method.

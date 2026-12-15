@@ -1,11 +1,14 @@
 # A0-FINDINGS.md — Track A0a result (Suno proxy)
 
-**Verdict: PASS on the objective screen, at word level.** Not yet the real
-answer — A0b (a YuE2 render) is still required — but it is a clear positive, and
-the failure we feared (WhisperX-style hallucination) did not appear.
+Status: **complete** · 2026-10-15 · the A0b gate was later satisfied by B2
+
+**Verdict: PASS on the objective screen, at word level.** At the time, A0b (a
+real YuE2 render) was still required; B2 later satisfied it. But this was a clear
+positive, and the failure we feared (WhisperX-style hallucination) did not
+appear.
 
 Date 2026-10-15. Run on the local CPU box (no GPU). Method and protocol:
-[docs/A0-RUNBOOK.md](../docs/A0-RUNBOOK.md).
+[docs/runbooks/A0-RUNBOOK.md](../docs/runbooks/A0-RUNBOOK.md).
 
 ## Setup
 
@@ -144,7 +147,7 @@ Both players are committed for ear comparison:
   real **4-song YuE2 run directory**: 4/4 songs, 570 words, 0 silent-intro
   violations (`results/a1/yue2-real/`). The A0a smoke run reproduced word 0 at
   **21.481 s** (A0a: 21.48 s), 120/120 words. See
-  [docs/A1-RUNBOOK.md](../docs/A1-RUNBOOK.md).
+  [docs/runbooks/A1-RUNBOOK.md](../docs/runbooks/A1-RUNBOOK.md).
 - **Still open:** gold anchors if the model choice should be decided by
   accuracy, and an ear check on the weakest real song (on/off 1.73, coverage
   0.912).

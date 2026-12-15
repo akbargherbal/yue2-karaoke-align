@@ -1,5 +1,8 @@
 # COLAB_HANDOFF_PROMPT.md
 
+> **Archived 2026-12-15.** Frozen one-time handoff prompt. Do not update.
+> Current method: [BENCH-PLAN.md](../../plans/BENCH-PLAN.md).
+
 Copy the block below into the agent session on Colab. It is self-contained: the
 Colab session has no memory of the local one.
 
@@ -13,7 +16,7 @@ by our YuE2 LoRA. Side investigation; **personal/non-commercial use, so licence
 is out of scope**. The mechanism is already proven on one track (A0a PASS).
 
 Repo (public — clone it): `https://github.com/akbargherbal/yue2-karaoke-align`
-**Read first:** `docs/BENCH-PLAN.md` (metrics, shortlist, decision rule) and
+**Read first:** `docs/plans/BENCH-PLAN.md` (metrics, shortlist, decision rule) and
 `results/A0-FINDINGS.md` (what we already know).
 
 Environment: this Colab box, GPU. **Before any GPU work run `nvidia-smi`.** If an

@@ -1,5 +1,8 @@
 # VIEWER-UI-PLAN.md — redesign the score + karaoke viewer
 
+> **Archived 2026-12-15.** Frozen shipped design record of 2026-11-27. Do not update.
+> Current reference: [SCORE-PLAYER.md](../../reference/SCORE-PLAYER.md).
+
 Status: **shipped, 2026-11-27.** Implemented after loading the
 `frontend-design` and `ux-designer` skills; verified in headless Chromium at
 all four target viewports against the real four-take run. The rest of this file
@@ -82,7 +85,7 @@ In scope:
   `words.json`).
 - `scripts/view_run.py` — the batch index: replace the table with a responsive
   gallery/card grid, keep the same inputs and links.
-- `docs/SCORE-PLAYER.md` — update the output/layout description and screenshots
+- `docs/reference/SCORE-PLAYER.md` — update the output/layout description and screenshots
   if any are added.
 
 Out of scope unless explicitly re-opened:
@@ -242,13 +245,13 @@ A session is done only when all of these are true:
 8. The index gallery is responsive and every take links to its viewer.
 9. `python -m unittest discover tests -q` passes; any new UI tests are added
    only if they do not require a browser install.
-10. `docs/SCORE-PLAYER.md` matches the shipped layout; screenshots (if used)
+10. `docs/reference/SCORE-PLAYER.md` matches the shipped layout; screenshots (if used)
     are small and committed only if they contain no lyric text/audio.
 
 ## Implementation steps for the next session
 
 1. **Load the frontend skill** (skill gate above). Read this plan and
-   `docs/SCORE-PLAYER.md`.
+   `docs/reference/SCORE-PLAYER.md`.
 2. **Audit the current page**: open one generated viewer at 2560×1440,
    1920×1080 and phone width; note the worst three issues. Do not start CSS
    until this is written down.
@@ -263,7 +266,7 @@ A session is done only when all of these are true:
    escaping and error rows.
 7. **Regenerate** all four viewers with `--force`; screenshot at the four
    widths; fix the obvious.
-8. **Tests/docs**: run the suite, update `docs/SCORE-PLAYER.md`, commit with
+8. **Tests/docs**: run the suite, update `docs/reference/SCORE-PLAYER.md`, commit with
    before/after notes and the viewport sizes checked.
 9. **Handoff note**: if anything remains, add it to this file rather than
    leaving it in chat.

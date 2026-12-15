@@ -14,7 +14,7 @@
 #
 # Only CTC models can be used with torchaudio.functional.forced_align.
 # Non-CTC trending models (Whisper, Parakeet/TDT, Voxtral, Qwen3-ASR,
-# zipformer/k2) need a different mechanism — see docs/BENCH-PLAN.md.
+# zipformer/k2) need a different mechanism — see docs/plans/BENCH-PLAN.md.
 #
 # --- core set: CTC, drops straight into scripts/bench.py -------------------
 akbargherbal/wav2vec2-large-xlsr-53-arabic         # <- PRODUCTION DEFAULT; * mirror of jonatasgrosman/...: baseline; Arabic script, full harakat

@@ -1,10 +1,11 @@
 # STEM-BATCH-RUNBOOK.md — one GPU pass, resumable, failure-isolated
 
+Status: **complete** · 2026-10-28 · 214/214 ok, 0 failed, 0 stale
+
 Operational plan for the one-time Demucs pass over the **214 Elissa / Fadl
 Shaker songs** (≤ 6 minutes; 22 long live/concert tracks are excluded).
-**Run status: complete on 2026-10-28 — 214/214 `ok`, 0 failed, 0 stale.**
-See the result report: [`STEM-RUN-2026-10-28.md`](STEM-RUN-2026-10-28.md).
-Contract: [`STEM-CACHE.md`](STEM-CACHE.md). This runbook is
+See the result report: [`STEM-RUN-2026-10-28.md`](../../results/STEM-RUN-2026-10-28.md).
+Contract: [`STEM-CACHE.md`](../reference/STEM-CACHE.md). This runbook is
 about **not losing work**: per-track failure isolation, a durable checkpoint
 after every track, and a resume procedure that survives a Colab disconnect.
 
@@ -392,4 +393,4 @@ python scripts/a1_align_run.py --data-dir ... --auto-songs --skip-separation
 ```
 
 The remaining bottleneck is the lyric side: title map + compact-sheet expansion
-(see [`CROSS-PROJECT.md`](CROSS-PROJECT.md) §5–§6), not Demucs.
+(see [`CROSS-PROJECT.md`](../plans/CROSS-PROJECT.md) §5–§6), not Demucs.

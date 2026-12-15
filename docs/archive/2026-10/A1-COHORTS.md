@@ -1,5 +1,8 @@
 # A1 cohorts — what to do with the rest
 
+> **Archived 2026-12-15.** Frozen snapshot of 2026-10-28. Do not update.
+> The source of truth is `index/lyrics/readiness.csv`; current work is in [PROGRESS.md](../../../PROGRESS.md).
+
 **Updated:** 2026-10-28. Source of truth: `index/lyrics/coverage.csv` (236 rows)
 and `index/lyrics/readiness.csv` (174 matched rows).
 
@@ -9,7 +12,7 @@ and `index/lyrics/readiness.csv` (174 matched rows).
 |---|---|---|---|---|
 | accepted (10 `ready` + 3 `needs_cleanup`) | **13** | yes, proven | listen; timing gates already pass | human |
 | `needs_expansion`, sheet proven by a ready/cleanup track | **2** | yes | align as-is, expect `complete` | 20 s GPU |
-| `needs_expansion`, unproven sheet | **159** | yes, unvalidated | **triage** (design: `docs/A1-EXPANDER.md`) | ~30 min GPU |
+| `needs_expansion`, unproven sheet | **159** | yes, unvalidated | **triage** (design: `docs/plans/A1-EXPANDER.md`) | ~30 min GPU |
 | ↳ of those, stub sheets (< 8 lines) | 7 | no, broken | lyrics work; do not align | human |
 | `missing` (no lyric candidate) | **57** | no | source lyrics; cannot align | human |
 | `ambiguous` (title match unresolved) | **5** | maybe | `title_map.csv` decision | ~15 min human |
