@@ -1,6 +1,6 @@
 # Five Stars dataset enrichment — plan (2026-12-15)
 
-Status: **in progress** · last reviewed 2026-12-15
+Status: **complete** · last reviewed 2026-12-15
 
 Attach the existing Five Stars audio, SheetSage2 timing sidecars, and optional
 word-level karaoke timings to `/content/177_abc_lyrics_dataset.pkl`, so

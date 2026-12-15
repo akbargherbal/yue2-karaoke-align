@@ -4,9 +4,9 @@
 **Branch:** `feat/five-stars-enrichment`
 **Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
 **Release tag:** `v0.3.0` (after merge to `main`)
-**Last item:** workstream 6 — all 177 tracks aligned; outputs bulk uploaded and verified against `a1.jsonl` (checkpoint `enrich-alignment-done`)
-**Next item:** workstream 7 — merge A1 outputs into the enriched pickle, run export QA and viewer smoke test, then delete the scratch stems prefix
-**Test:** `make check` — 50 passed; docs check — 204 local links, 0 problems
+**Last item:** workstream 7 — A1 outputs merged into the enriched pickle, export QA and viewer smoke passed, scratch stems deleted (checkpoint `enrich-export-done`)
+**Next item:** merge the branch to `main` and tag release `v0.3.0`
+**Test:** `make check` — 53 passed; docs check — 209 local links, 0 problems
 **Open decision:** none.
 
 Plan (active): [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md)
@@ -147,3 +147,14 @@ the `derived/` manifests and local PID/log/exit files, then continue at
   protocol-4 sample at `/content/sample_177_abc_lyrics_dataset_enriched.pkl`.
   Updated report; tagged `enrich-alignment-done`. Tests: 50 passed; docs
   check: 204 links, 0 problems.
+- **2026-12-15 — workstream 7.** Added `export` to the pipeline: it fetches the
+  A1 prefix with one recursive copy, re-checks every file's size and SHA-256
+  against `a1.jsonl`, then merges `alignment_words`, `alignment_lines`,
+  `alignment_qa` and `alignment_uris` into the enriched pickle. Result: 177/177
+  done, 0 failed, 24,292 words, 4,992 lines, protocol 4, 8,960,851 bytes,
+  SHA-256 `8bb1ee94…`. Base 20 columns unchanged; aligned lines match `plain`
+  line counts for all 177 tracks; 531 A1 URIs resolve with matching sizes.
+  Viewer smoke on one 242 s track: 137 words, 26 lines, 110 bars. Deleted the
+  scratch stems prefix (177 objects, 3.75 GiB); `a1/` and `manifests/` kept.
+  Recorded the `audio_uri` choice as decision 0006. Updated report; tagged
+  `enrich-export-done`. Tests: 53 passed; docs check: 209 links, 0 problems.

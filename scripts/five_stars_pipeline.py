@@ -99,6 +99,17 @@ SYMBOLIC_COLUMNS = (
     "score_melody_vocal",
     "score_melody_instrumental",
 )
+ALIGNMENT_COLUMNS = (
+    "alignment_words",
+    "alignment_lines",
+    "alignment_qa",
+    "alignment_uris",
+)
+A1_ARTIFACT_FILES = {
+    "words_json": "words.json",
+    "srt": "song.srt",
+    "vtt": "song.vtt",
+}
 SYMBOLIC_LAB_FILES = (
     "key.lab",
     "beat.lab",
@@ -2095,6 +2106,239 @@ def run_alignment_queue(
     }
 
 
+def alignment_fields_from_record(
+    record: dict, artifacts: dict, duration_s: float,
+) -> tuple[list[dict], list[dict], dict, dict]:
+    """Turn one A1 `words.json` record into the four alignment columns."""
+    words = record.get("words") or []
+    lines = record.get("lines") or []
+    if not words:
+        raise ValueError("words.json has no words")
+    if not lines:
+        raise ValueError("words.json has no lines")
+    if duration_s <= 0:
+        raise ValueError("track duration is not positive")
+    spans_by_line: dict[int, list[tuple[float, float]]] = {}
+    out_words = []
+    for word in words:
+        try:
+            start = float(word["start"])
+            end = float(word["end"])
+            line = int(word["line"])
+            text = str(word["word"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"bad word record: {word!r}") from exc
+        if not text:
+            raise ValueError("empty word text")
+        if start < 0 or end < start:
+            raise ValueError(f"bad word span {start}..{end}")
+        if end > duration_s + 0.05:
+            raise ValueError(f"word end {end} past duration {duration_s}")
+        spans_by_line.setdefault(line, []).append((start, end))
+        out_words.append({
+            "word": text, "start": start, "end": end, "line": line,
+        })
+    out_lines = []
+    seen = set()
+    for line in lines:
+        try:
+            index = int(line["i"])
+            text = str(line["text"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"bad line record: {line!r}") from exc
+        if index in seen:
+            raise ValueError(f"duplicate line index {index}")
+        seen.add(index)
+        spans = spans_by_line.get(index) or []
+        if not spans:
+            raise ValueError(f"line {index} has no aligned words")
+        if not text:
+            raise ValueError(f"line {index} has no text")
+        out_lines.append({
+            "line": index,
+            "text": text,
+            "start": min(start for start, _ in spans),
+            "end": max(end for _, end in spans),
+        })
+    stray = sorted(set(spans_by_line) - seen)
+    if stray:
+        raise ValueError(f"words point at missing lines: {stray[:5]}")
+    qa = {"status": "done"}
+    qa.update(extract_alignment_qa(record))
+    if qa.get("n_words_in") is None:
+        qa["n_words_in"] = len(words)
+    if qa.get("n_words_aligned") is None:
+        qa["n_words_aligned"] = len(words)
+    uris = {}
+    for key in A1_ARTIFACT_FILES:
+        uri = (artifacts.get(key) or {}).get("uri")
+        if not uri:
+            raise ValueError(f"missing artifact URI for {key}")
+        uris[key] = uri
+    return out_words, out_lines, qa, uris
+
+
+def export_alignment(
+    pickle_path: Path = DEFAULT_ENRICHED_PICKLE,
+    derived_root: str = DEFAULT_DERIVED_ROOT,
+    *,
+    out: Path | None = None,
+    work_dir: Path = DEFAULT_WORK_DIR,
+    a1_dir: Path | None = None,
+    expected_tracks: int = DEFAULT_EXPECTED_TRACKS,
+) -> dict:
+    """Merge verified A1 words, lines, QA and URIs into the enriched pickle."""
+    import pandas as pd
+
+    src = Path(pickle_path)
+    dest = Path(out) if out else src
+    work_dir = Path(work_dir)
+    df = pd.read_pickle(src)
+    base_columns = [c for c in df.columns if c not in ALIGNMENT_COLUMNS]
+    if len(df) != expected_tracks:
+        raise ValueError(f"expected {expected_tracks} rows, found {len(df)}")
+    missing = [c for c in SYMBOLIC_COLUMNS if c not in base_columns]
+    if missing:
+        raise ValueError(
+            f"enriched pickle is missing timing columns: {missing}"
+        )
+
+    manifest = load_stage_manifest(derived_root, "a1", work_dir)
+    if is_gcs(derived_root):
+        if a1_dir is None:
+            a1_dir = work_dir / "a1-export"
+        a1_dir = Path(a1_dir)
+        needed = [
+            row["track_id"] for row in manifest.values()
+            if row.get("status") == "done"
+        ]
+        have_all = bool(needed) and all(
+            (a1_dir / tid / name).is_file()
+            for tid in needed
+            for name in A1_ARTIFACT_FILES.values()
+        )
+        if not have_all:
+            base = derived_path(derived_root, "a1").rstrip("/")
+            run_cmd([
+                "gcloud", "storage", "rsync", "--recursive",
+                base + "/", str(a1_dir),
+            ])
+
+    words_col: list = []
+    lines_col: list = []
+    qa_col: list = []
+    uris_col: list = []
+    done = failed = words_total = lines_total = repeat_tracks = 0
+    coverage_values: list[float] = []
+    failed_ids: list[str] = []
+    for _, row in df.iterrows():
+        tid = row["track_id"]
+        mrow = manifest.get(tid) or {}
+        status = mrow.get("status")
+        if status != "done":
+            words_col.append(None)
+            lines_col.append(None)
+            qa_col.append({
+                "status": status or "missing",
+                "error": mrow.get("error"),
+            })
+            uris_col.append(None)
+            failed += 1
+            failed_ids.append(tid)
+            continue
+        artifacts = mrow.get("artifacts") or {}
+        if is_gcs(derived_root):
+            paths = {
+                key: Path(a1_dir) / tid / name
+                for key, name in A1_ARTIFACT_FILES.items()
+            }
+        else:
+            paths = {
+                key: Path((artifacts.get(key) or {}).get("uri") or "")
+                for key in A1_ARTIFACT_FILES
+            }
+        for key, path in paths.items():
+            art = artifacts.get(key) or {}
+            if not path.is_file() or path.stat().st_size == 0:
+                raise ValueError(f"missing A1 artifact {key} for {tid}")
+            if art.get("bytes") is not None and (
+                path.stat().st_size != art["bytes"]
+            ):
+                raise ValueError(f"A1 {key} size mismatch for {tid}")
+            if art.get("sha256") and sha256_file(path) != art["sha256"]:
+                raise ValueError(f"A1 {key} sha256 mismatch for {tid}")
+        try:
+            record = json.loads(
+                paths["words_json"].read_text(encoding="utf-8")
+            )
+            rec_words, rec_lines, qa, uris = alignment_fields_from_record(
+                record, artifacts, float(row["duration_s"])
+            )
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            raise ValueError(f"A1 export failed for {tid}: {exc}") from exc
+        words_col.append(rec_words)
+        lines_col.append(rec_lines)
+        qa_col.append(qa)
+        uris_col.append(uris)
+        done += 1
+        words_total += len(rec_words)
+        lines_total += len(rec_lines)
+        if (qa.get("suspected_extra_rendition") or 0) > 0:
+            repeat_tracks += 1
+        if qa.get("coverage") is not None:
+            coverage_values.append(float(qa["coverage"]))
+
+    out_df = df[base_columns].copy(deep=True)
+    out_df["alignment_words"] = words_col
+    out_df["alignment_lines"] = lines_col
+    out_df["alignment_qa"] = qa_col
+    out_df["alignment_uris"] = uris_col
+    want = base_columns + list(ALIGNMENT_COLUMNS)
+    if list(out_df.columns) != want:
+        raise RuntimeError("alignment columns were not appended correctly")
+    for col in base_columns:
+        if not out_df[col].reset_index(drop=True).equals(
+            df[col].reset_index(drop=True)
+        ):
+            raise ValueError(f"base column changed: {col}")
+
+    input_sha = sha256_file(src)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".tmp")
+    try:
+        out_df.to_pickle(tmp, protocol=4)
+        os.replace(tmp, dest)
+    finally:
+        tmp.unlink(missing_ok=True)
+    check = pd.read_pickle(dest)
+    if list(check.columns) != want:
+        raise RuntimeError("written pickle columns do not match schema")
+    if len(check) != len(df):
+        raise RuntimeError("written pickle row count changed")
+    return {
+        "input": str(src),
+        "input_sha256": input_sha,
+        "output": str(dest),
+        "output_sha256": sha256_file(dest),
+        "output_bytes": dest.stat().st_size,
+        "protocol": dest.read_bytes()[:2].hex(),
+        "rows": len(check),
+        "done": done,
+        "failed": failed,
+        "failed_track_ids": failed_ids,
+        "columns": list(check.columns),
+        "alignment_columns": list(ALIGNMENT_COLUMNS),
+        "words_total": words_total,
+        "lines_total": lines_total,
+        "coverage_min": min(coverage_values) if coverage_values else None,
+        "coverage_mean": (
+            round(sum(coverage_values) / len(coverage_values), 4)
+            if coverage_values else None
+        ),
+        "repeat_tracks": repeat_tracks,
+    }
+
+
 # --- optional one-way scratch sweep, detached launcher, status -------------
 
 SEALED_REL_RE = re.compile(
@@ -2387,6 +2631,23 @@ def cmd_align(args) -> int:
     return summary.get("exit_code", 1)
 
 
+def cmd_export(args) -> int:
+    try:
+        summary = export_alignment(
+            Path(args.pickle),
+            args.derived_root,
+            out=Path(args.out) if args.out else None,
+            work_dir=Path(args.work_dir),
+            a1_dir=Path(args.a1_dir) if args.a1_dir else None,
+            expected_tracks=args.expected_tracks,
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        print(f"export failed: {exc}", file=sys.stderr)
+        return 1
+    _print_json(summary)
+    return 0 if summary["failed"] == 0 else 1
+
+
 def cmd_sync_scratch(args) -> int:
     iterations = 0
     while True:
@@ -2577,6 +2838,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lock", default=None)
     p.add_argument("--repo-root", default=None)
     p.set_defaults(func=cmd_align)
+
+    p = sub.add_parser(
+        "export", help="merge verified A1 outputs into the enriched pickle"
+    )
+    p.add_argument("--pickle", default=str(DEFAULT_ENRICHED_PICKLE))
+    p.add_argument("--out", default=None,
+                   help="output pickle (default: same file, rewritten)")
+    p.add_argument("--derived-root", default=DEFAULT_DERIVED_ROOT)
+    p.add_argument("--work-dir", default=str(DEFAULT_WORK_DIR))
+    p.add_argument("--a1-dir", default=None,
+                   help="local cache of the GCS a1/ prefix")
+    p.add_argument(
+        "--expected-tracks", type=int, default=DEFAULT_EXPECTED_TRACKS
+    )
+    p.set_defaults(func=cmd_export)
 
     p = sub.add_parser(
         "sync-scratch", help="one-way sweep of sealed local files to GCS"

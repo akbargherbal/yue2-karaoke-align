@@ -1,6 +1,6 @@
 # Five Stars dataset enrichment — result report
 
-Status: **in progress** · last reviewed 2026-12-15
+Status: **complete** · last reviewed 2026-12-15
 
 Live plan: [`docs/plans/2026-12-15-five-stars-enrichment.md`](../docs/plans/2026-12-15-five-stars-enrichment.md).
 
@@ -178,5 +178,45 @@ Checkpoint: `enrich-alignment-done`.
   protocol 4) was written for downstream review; it is generated output and is
   not committed.
 
-Next: workstream 7, final export, QA, viewer smoke test and scratch-stem
-cleanup.
+## Workstream 7 — final export, QA and cleanup (2026-12-15)
+
+Checkpoint: `enrich-export-done`.
+
+- Fetched all A1 outputs with one recursive copy into
+  `work/five_stars/a1-export/` (531 files), then ran
+  `five_stars_pipeline.py export`. It checks each file's size and SHA-256
+  against the `a1.jsonl` row before reading it, and fails loudly on a bad one.
+- Output: `/content/177_abc_lyrics_dataset_enriched.pkl`, **177 rows,
+  24 columns**, pickle protocol 4, 8,960,851 bytes, SHA-256
+  `8bb1ee941f08d34230fa1c343cdc0d24ef139cfa85071d80c7a5f1e81efe468e`.
+  Input hash `86241dac…` (workstream 2) is recorded in the run summary.
+- **177/177 tracks exported, 0 failed.** The four new columns are
+  `alignment_words`, `alignment_lines`, `alignment_qa`, `alignment_uris`; the
+  twenty earlier columns are byte-for-byte unchanged in every row.
+- Content: 24,292 words and 4,992 lines, all 177 rows `done`. Per-track aligned
+  line count equals the `plain` lyric line count for all 177 tracks. Every
+  word lies inside `[0, duration_s]`; starts are monotone; 0 overlaps; 0
+  zero-length words.
+- `alignment_qa` carries `status` plus the aligner's QA fields (coverage,
+  timing, on/off ratio, intro check, warnings, repeat gate). Coverage range
+  0.907–1.0, mean 0.9736. Two tracks keep a non-zero
+  `suspected_extra_rendition` count (5 and 4) and stay `done` with that flag.
+- `alignment_uris` holds `words_json`, `srt` and `vtt` URIs. One recursive GCS
+  listing returned exactly 531 A1 objects; all 531 URIs resolve, 0 missing,
+  0 size mismatches.
+- Viewer smoke test on `016ff6c5-…` (Kurd, 242 s) with the real audio, A1
+  `words.json` and the transcript `.lab` folder:
+  `score_viewer.py --no-pages` wrote a 202,822-byte page with **137 words,
+  26 lines, 110 bars**. No MusicXML or MuseScore needed.
+- Cleanup: deleted `scratch_stems_delete_after_alignment/` in one recursive
+  delete — 177 vocal stems, 4,029,955,449 bytes (3.75 GiB). `a1/` and
+  `manifests/` are kept, and every stem had already been read for alignment.
+- `audio_uri` still holds the archive-relative path
+  `v1/audio/<Maqam>/<track_id>.mp3`; the MP3 itself is a member of
+  `v1/audio/<Maqam>.tar`. That is recorded in
+  [decision 0006](../docs/decisions/0006-audio-uri-archive-path.md) with the
+  one-line fetch command.
+
+The pickle stays generated output and is not committed. Its twenty-column
+pre-export hash and the final hash are both in this report, so anyone can
+rebuild and compare.

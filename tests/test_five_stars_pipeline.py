@@ -895,6 +895,162 @@ class FiveStarsPipelineTest(unittest.TestCase):
             self.assertEqual(status["manifests"]["a1"]["pending"], 2)
             self.assertTrue(status["manifests"]["a1"]["present"])
 
+    def _a1_row(self, derived: Path, tid: str, words: list[dict],
+                lines: list[dict], *, status: str = "done") -> dict:
+        track_dir = derived / "a1" / tid
+        track_dir.mkdir(parents=True, exist_ok=True)
+        record = {
+            "n_words_in": len(words),
+            "n_words_aligned": len(words),
+            "duration_s": 12.5,
+            "words": words,
+            "lines": lines,
+            "qa": {"coverage": 1.0, "overlaps": 0,
+                   "zero_length_words": 0},
+            "energy": {"on_off_ratio": 2.0},
+            "warnings": ["gap 1"],
+            "repeats": {"suspected_extra_rendition": 0},
+        }
+        (track_dir / "words.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
+        (track_dir / "song.srt").write_text("1\n00:00:00,000 --> 00:00:01,000\nx\n",
+                                            encoding="utf-8")
+        (track_dir / "song.vtt").write_text("WEBVTT\n\n", encoding="utf-8")
+        artifacts = {}
+        for key, name in fsp.A1_ARTIFACT_FILES.items():
+            path = track_dir / name
+            artifacts[key] = {
+                "uri": str(path),
+                "bytes": path.stat().st_size,
+                "sha256": fsp.sha256_file(path),
+            }
+        return {"track_id": tid, "status": status, "artifacts": artifacts}
+
+    def _export_setup(self, tmp: Path) -> tuple[Path, Path, Path]:
+        import pandas as pd
+
+        derived = tmp / "derived"
+        work = tmp / "work"
+        source = tmp / "enriched.pkl"
+        rows = []
+        for track_id, maqam in (("track-ajam", "Ajam"), ("track-hijaz", "Hijaz")):
+            row = {"track_id": track_id, "maqam": maqam, "ABC_SCORE": "X:1"}
+            for col in fsp.SYMBOLIC_COLUMNS:
+                row[col] = 12.5 if col == "duration_s" else None
+            rows.append(row)
+        pd.DataFrame(rows).to_pickle(source)
+        words = [
+            {"word": "one", "start": 1.0, "end": 1.5, "line": 0},
+            {"word": "two", "start": 1.5, "end": 2.0, "line": 0},
+            {"word": "three", "start": 2.5, "end": 3.0, "line": 1},
+        ]
+        lines = [
+            {"i": 0, "text": "one two"},
+            {"i": 1, "text": "three"},
+        ]
+        manifest = {
+            "track-ajam": self._a1_row(derived, "track-ajam", words, lines),
+            "track-hijaz": {
+                "track_id": "track-hijaz",
+                "status": "failed",
+                "error": "aligner crashed",
+            },
+        }
+        fsp.save_stage_manifest(manifest, str(derived), "a1", work)
+        return derived, work, source
+
+    def test_export_merges_alignment_columns_and_keeps_base(self) -> None:
+        import pandas as pd
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            derived, work, source = self._export_setup(tmp)
+            base = pd.read_pickle(source)
+            summary = fsp.export_alignment(
+                source, str(derived), work_dir=work, expected_tracks=2,
+            )
+            self.assertEqual(summary["rows"], 2)
+            self.assertEqual(summary["done"], 1)
+            self.assertEqual(summary["failed"], 1)
+            self.assertEqual(summary["failed_track_ids"], ["track-hijaz"])
+            self.assertEqual(summary["words_total"], 3)
+            self.assertEqual(summary["lines_total"], 2)
+            self.assertEqual(summary["protocol"], "8004")
+            self.assertEqual(summary["output"], str(source))
+            out = pd.read_pickle(source)
+            self.assertEqual(
+                list(out.columns),
+                list(base.columns) + list(fsp.ALIGNMENT_COLUMNS),
+            )
+            for col in base.columns:
+                self.assertTrue(out[col].equals(base[col]))
+            first = out.iloc[0]
+            self.assertEqual(
+                [w["word"] for w in first["alignment_words"]],
+                ["one", "two", "three"],
+            )
+            self.assertEqual(first["alignment_lines"][1]["start"], 2.5)
+            self.assertEqual(first["alignment_lines"][1]["end"], 3.0)
+            self.assertEqual(first["alignment_qa"]["status"], "done")
+            self.assertEqual(first["alignment_qa"]["coverage"], 1.0)
+            self.assertEqual(first["alignment_qa"]["suspected_extra_rendition"], 0)
+            self.assertEqual(
+                set(first["alignment_uris"]),
+                set(fsp.A1_ARTIFACT_FILES),
+            )
+            second = out.iloc[1]
+            self.assertIsNone(second["alignment_words"])
+            self.assertIsNone(second["alignment_lines"])
+            self.assertIsNone(second["alignment_uris"])
+            self.assertEqual(second["alignment_qa"]["status"], "failed")
+            self.assertEqual(second["alignment_qa"]["error"], "aligner crashed")
+
+    def test_export_rejects_missing_a1_artifact(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            derived, work, source = self._export_setup(tmp)
+            (derived / "a1" / "track-ajam" / "song.srt").unlink()
+            with self.assertRaises(ValueError):
+                fsp.export_alignment(
+                    source, str(derived), work_dir=work, expected_tracks=2,
+                )
+
+    def test_alignment_fields_reject_bad_spans_and_stray_lines(self) -> None:
+        artifacts = {
+            key: {"uri": f"gs://bucket/a1/t/{name}"}
+            for key, name in fsp.A1_ARTIFACT_FILES.items()
+        }
+        good = {
+            "n_words_in": 2,
+            "n_words_aligned": 2,
+            "words": [
+                {"word": "a", "start": 0.5, "end": 1.0, "line": 0},
+                {"word": "b", "start": 1.0, "end": 1.5, "line": 0},
+            ],
+            "lines": [{"i": 0, "text": "a b"}],
+            "qa": {"coverage": 1.0},
+        }
+        words, lines, qa, uris = fsp.alignment_fields_from_record(
+            good, artifacts, 12.5
+        )
+        self.assertEqual(len(words), 2)
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(set(uris), set(fsp.A1_ARTIFACT_FILES))
+        bad_span = json.loads(json.dumps(good))
+        bad_span["words"][1]["end"] = 99.0
+        with self.assertRaises(ValueError):
+            fsp.alignment_fields_from_record(bad_span, artifacts, 12.5)
+        stray = json.loads(json.dumps(good))
+        stray["words"].append(
+            {"word": "c", "start": 2.0, "end": 2.5, "line": 9}
+        )
+        with self.assertRaises(ValueError):
+            fsp.alignment_fields_from_record(stray, artifacts, 12.5)
+        no_words = {"words": [], "lines": [{"i": 0, "text": "a"}]}
+        with self.assertRaises(ValueError):
+            fsp.alignment_fields_from_record(no_words, artifacts, 12.5)
+
     def test_cli_unpack_and_verify_fixture(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             fx = make_fixture(Path(tmp) / "assets")
