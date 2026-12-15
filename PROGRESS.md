@@ -4,10 +4,10 @@
 **Branch:** `main`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
 **Release tag:** `v0.2.0`
-**Last item:** plan — Five Stars dataset enrichment (assets, symbolic timing, optional A1 alignment)
-**Next item:** wait for the plan to be approved, then start workstream 1: fetch and verify Five Stars assets
+**Last item:** plan — Five Stars dataset enrichment with resumable GCS queues and scratch stems
+**Next item:** start workstream 1 on a fresh GPU VM: create branch and baseline tag, fetch and verify Five Stars assets
 **Test:** `make check` — 32 passed; docs check — 196 local links, 0 problems
-**Open decision:** approve the Five Stars enrichment plan and its CPU time box.
+**Open decision:** none; the plan is ready to run on a new GPU VM.
 
 Plan (complete, archived): [`docs/archive/2026-12/2026-12-15-repo-housekeeping.md`](docs/archive/2026-12/2026-12-15-repo-housekeeping.md)
 
@@ -75,8 +75,10 @@ Continue at **Next item**. Do not redo finished items.
   problems.
 - **2026-12-15 — plan.** Added
   [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md):
-  a proposed plan to add Five Stars audio, SheetSage2 timing sidecars, and
-  optional A1 word timings to `/content/177_abc_lyrics_dataset.pkl`, with a
-  one-track CPU pilot gate before any full batch. Listed the missing files and
-  the GCS locations; noted that `ABC_SCORE` already matches GCS byte-for-byte.
-  Tests: 32 passed; docs check: 196 links, 0 problems.
+  a proposed plan to add Five Stars audio, SheetSage2 timing sidecars, and A1
+  word timings to `/content/177_abc_lyrics_dataset.pkl`. It splits separation
+  and alignment into resumable queues with per-track GCS manifests, a
+  one-way scratch sync safety net, a clear disposable stems prefix, and a
+  one-track GPU pilot gate. Listed the missing files and GCS locations; noted
+  that `ABC_SCORE` already matches GCS byte-for-byte. Tests: 32 passed; docs
+  check: 196 links, 0 problems.

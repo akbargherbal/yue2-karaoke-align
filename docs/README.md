@@ -75,7 +75,7 @@ Each folder there is one narrow question, not a second pipeline.
 | [BENCH-PLAN.md](plans/BENCH-PLAN.md) | method; B2 done, gold anchors open | how to compare acoustic models |
 | [A1-EXPANDER.md](plans/A1-EXPANDER.md) | proposed, not implemented | compact lyric sheets → expander design |
 | [CROSS-PROJECT.md](plans/CROSS-PROJECT.md) | planning note, not started | timed transcripts across three repos |
-| [2026-12-15-five-stars-enrichment.md](plans/2026-12-15-five-stars-enrichment.md) | proposed | add Five Stars audio, `.lab` timing, and optional A1 word timings to the 177-row pickle |
+| [2026-12-15-five-stars-enrichment.md](plans/2026-12-15-five-stars-enrichment.md) | proposed | add Five Stars audio, `.lab` timing, and A1 word timings to the 177-row pickle with resumable GCS checkpoints |
 | [TEMPLATE.md](plans/TEMPLATE.md) | template | copy this to start a new plan |
 
 ### decisions/
