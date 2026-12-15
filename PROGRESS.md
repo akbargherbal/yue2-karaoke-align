@@ -5,8 +5,8 @@
 **Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
 **Release tag:** `v0.3.0` (after merge to `main`)
 **Last item:** workstream 5 — all 177 vocal stems separated, uploaded and verified against `stems.jsonl` (checkpoint `enrich-separation-done`)
-**Next item:** workstream 6 — align all 177 tracks from the saved vocal stems (resume from `a1.jsonl`, upload/verify outputs, record QA)
-**Test:** `make check` — 47 passed; docs check — 201 local links, 0 problems
+**Next item:** workstream 6 — align all 177 tracks from the saved vocal stems (in progress: local staging, bulk stem fetch and bulk output upload per decision 0005)
+**Test:** `make check` — 50 passed; docs check — 202 local links, 0 problems
 **Open decision:** none.
 
 Plan (active): [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md)

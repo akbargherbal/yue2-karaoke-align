@@ -17,6 +17,7 @@ import time
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -642,6 +643,154 @@ class FiveStarsPipelineTest(unittest.TestCase):
             rows = fsp.load_stage_manifest(str(derived), "a1", work)
             self.assertEqual(rows["track-ajam"]["status"], "failed")
             self.assertIn("stems.jsonl", rows["track-ajam"]["error"])
+
+    def test_reconcile_uses_one_gcs_listing(self) -> None:
+        def row(tid: str) -> dict:
+            return {
+                "track_id": tid,
+                "status": "done",
+                "artifacts": {
+                    key: {
+                        "uri": f"gs://b/d/a1/{tid}/{name}",
+                        "bytes": 3,
+                        "sha256": "same",
+                    }
+                    for key, name in (
+                        ("words_json", "words.json"),
+                        ("srt", "song.srt"),
+                        ("vtt", "song.vtt"),
+                    )
+                },
+            }
+
+        rows = {"t1": row("t1"), "t2": row("t2")}
+        listing = {
+            f"gs://b/d/a1/t1/{name}": {
+                "uri": f"gs://b/d/a1/t1/{name}", "size": 3, "md5": "x",
+            }
+            for name in ("words.json", "song.srt", "song.vtt")
+        }
+        # t2 is missing its song.srt object.
+        for name in ("words.json", "song.vtt"):
+            listing[f"gs://b/d/a1/t2/{name}"] = {
+                "uri": f"gs://b/d/a1/t2/{name}", "size": 3, "md5": "x",
+            }
+        with mock.patch.object(
+            fsp, "gcs_list_objects", return_value=listing
+        ) as listing_mock, mock.patch.object(
+            fsp, "object_metadata",
+            side_effect=AssertionError("per-object lookup"),
+        ):
+            stats = fsp.reconcile_stage_manifest(rows, "a1")
+        self.assertEqual(listing_mock.call_count, 1)
+        self.assertEqual(stats["verified_done"], 1)
+        self.assertEqual(stats["marked_stale"], 1)
+        self.assertEqual(rows["t1"]["status"], "done")
+        self.assertEqual(rows["t2"]["status"], "pending")
+        self.assertIn("missing object", rows["t2"]["error"])
+
+    def test_alignment_queue_reuses_staged_record_without_aligner(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            derived, work = self._alignment_setup(tmp)
+            tid = "track-ajam"
+            tracks_root = work / "a1_staged" / "tracks"
+            records_root = work / "a1_staged" / "records"
+            staged = tracks_root / tid
+            staged.mkdir(parents=True)
+            records_root.mkdir(parents=True)
+            words = {
+                "n_words_in": 2, "n_words_aligned": 2,
+                "qa": {"coverage": 1.0},
+                "repeats": {"suspected_extra_rendition": 0},
+            }
+            files = {
+                "words_json": ("words.json", json.dumps(words).encode()),
+                "srt": ("song.srt", b"1\n00:00:00,000 --> 00:00:01,000\nx\n"),
+                "vtt": ("song.vtt", b"WEBVTT\n\n"),
+            }
+            meta = {}
+            for key, (name, data) in files.items():
+                (staged / name).write_bytes(data)
+                meta[key] = {"bytes": len(data), "sha256": _sha(data)}
+            (records_root / f"{tid}.json").write_text(json.dumps({
+                "track_id": tid,
+                "align_s": 1.234,
+                "device": "cpu",
+                "model": "fake-model",
+                "finished_at": "2026-12-15T00:00:00Z",
+                "qa": {"n_words_in": 2, "n_words_aligned": 2,
+                       "coverage": 1.0, "suspected_extra_rendition": 0},
+                "artifacts": meta,
+            }), encoding="utf-8")
+
+            def unused_aligner(*args, **kwargs):  # noqa: ANN002, ANN003
+                raise AssertionError("staged track was re-aligned")
+
+            summary = fsp.run_alignment_queue(
+                str(derived), lyrics_by_id={tid: "x"},
+                limit=1, device="cpu", work_dir=work,
+                aligner=unused_aligner, max_failures=1,
+            )
+            self.assertEqual(summary["done"], 1)
+            self.assertEqual(summary["uploaded"], 1)
+            rows = fsp.load_stage_manifest(str(derived), "a1", work)
+            row = rows[tid]
+            self.assertEqual(row["status"], "done")
+            self.assertEqual(row["align_s"], 1.234)
+            self.assertEqual(row["qa"]["n_words_in"], 2)
+            self.assertEqual(
+                Path(row["artifacts"]["words_json"]["uri"]).read_bytes(),
+                files["words_json"][1],
+            )
+            self.assertFalse(staged.exists())
+            self.assertFalse((records_root / f"{tid}.json").exists())
+
+    def test_publish_alignment_batch_bulk_uploads_to_gcs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            tracks_root = tmp / "tracks"
+            files = {"words_json": "words.json", "srt": "song.srt",
+                     "vtt": "song.vtt"}
+            rows = {}
+            pending = {}
+            for tid in ("t1", "t2"):
+                d = tracks_root / tid
+                d.mkdir(parents=True)
+                arts = {}
+                for key, name in files.items():
+                    data = f"{tid}-{key}".encode()
+                    (d / name).write_bytes(data)
+                    arts[key] = {
+                        "uri": f"gs://b/d/a1/{tid}/{name}",
+                        "bytes": len(data),
+                        "sha256": _sha(data),
+                    }
+                rows[tid] = {"track_id": tid, "artifacts": arts}
+                pending[tid] = {"track_id": tid}
+            listing = {}
+            for tid in ("t1", "t2"):
+                for key, name in files.items():
+                    art = rows[tid]["artifacts"][key]
+                    listing[art["uri"]] = {
+                        "uri": art["uri"],
+                        "size": art["bytes"],
+                        "md5": fsp.md5_b64_file(tracks_root / tid / name),
+                    }
+            with mock.patch.object(fsp, "run_cmd") as run_mock, \
+                    mock.patch.object(
+                        fsp, "gcs_list_objects", return_value=listing
+                    ) as list_mock:
+                elapsed = fsp.publish_alignment_batch(
+                    pending, rows, "gs://b/d", tracks_root, files
+                )
+            self.assertGreaterEqual(elapsed, 0.0)
+            self.assertEqual(run_mock.call_count, 1)
+            cmd = run_mock.call_args[0][0]
+            self.assertIn("rsync", cmd)
+            self.assertIn("--recursive", cmd)
+            self.assertEqual(list_mock.call_count, 1)
+            self.assertEqual(list_mock.call_args[0][0], "gs://b/d/a1/")
 
     def test_sync_scratch_one_way_skips_tmp_part_and_logs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

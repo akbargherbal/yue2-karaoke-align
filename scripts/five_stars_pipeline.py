@@ -1088,6 +1088,47 @@ def object_metadata(uri: str) -> dict | None:
     }
 
 
+def gcs_list_objects(prefix: str) -> dict[str, dict]:
+    """List every object under one GCS prefix in a single gcloud call."""
+    if not prefix.endswith("/"):
+        prefix += "/"
+    proc = subprocess.run(
+        ["gcloud", "storage", "ls", "--recursive", "--json", prefix],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        err = proc.stderr.strip()
+        if "matched no objects" in err.lower():
+            return {}
+        raise RuntimeError(f"could not list {prefix}: {err}")
+    try:
+        items = json.loads(proc.stdout or "[]")
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            f"bad JSON from gcloud storage ls {prefix}"
+        ) from exc
+    objects: dict[str, dict] = {}
+    for item in items:
+        if not isinstance(item, dict) or item.get("type") != "cloud_object":
+            continue
+        url = str(item.get("url", "")).split("#", 1)[0]
+        meta = item.get("metadata") or {}
+        try:
+            size = int(meta.get("size"))
+        except (TypeError, ValueError):
+            continue
+        objects[url] = {"uri": url, "size": size, "md5": meta.get("md5Hash")}
+    return objects
+
+
+def common_gcs_dir(uris: list[str]) -> str:
+    """Return the directory prefix shared by a list of GCS URIs."""
+    common = os.path.commonprefix(uris)
+    if not common.endswith("/"):
+        common = common.rsplit("/", 1)[0] + "/"
+    return common
+
+
 def fetch_uri(uri: str, dst: Path) -> None:
     dst = Path(dst)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -1249,6 +1290,17 @@ def reconcile_stage_manifest(rows: dict[str, dict], stage: str,
     """Reset stale running rows and redo done rows with bad/missing objects."""
     now = now or utc_now()
     stats = {"reset_running": 0, "marked_stale": 0, "verified_done": 0}
+    gcs_uris = []
+    for row in rows.values():
+        if row.get("status") != "done":
+            continue
+        for art in _row_artifacts(row, stage):
+            uri = art.get("uri")
+            if uri and is_gcs(uri):
+                gcs_uris.append(uri)
+    gcs_index = (
+        gcs_list_objects(common_gcs_dir(gcs_uris)) if gcs_uris else None
+    )
     for row in rows.values():
         status = row.get("status")
         if status == "running":
@@ -1265,7 +1317,10 @@ def reconcile_stage_manifest(rows: dict[str, dict], stage: str,
                 if not uri or expected_bytes is None:
                     reason = "missing artifact metadata"
                     break
-                info = object_metadata(uri)
+                if is_gcs(uri):
+                    info = gcs_index.get(uri) if gcs_index is not None else None
+                else:
+                    info = object_metadata(uri)
                 if info is None:
                     reason = f"missing object {uri}"
                     break
@@ -1595,6 +1650,108 @@ def extract_alignment_qa(record: dict) -> dict:
     }
 
 
+def _staged_record_valid(tracks_root: Path, tid: str, record: dict,
+                         file_map: dict[str, str]) -> bool:
+    arts = record.get("artifacts")
+    if not isinstance(arts, dict):
+        return False
+    for key, final_name in file_map.items():
+        meta = arts.get(key) or {}
+        path = tracks_root / tid / final_name
+        if not path.is_file() or path.stat().st_size == 0:
+            return False
+        if meta.get("bytes") != path.stat().st_size:
+            return False
+        if meta.get("sha256") != sha256_file(path):
+            return False
+    return True
+
+
+def load_staged_record(tracks_root: Path, records_root: Path, tid: str,
+                       file_map: dict[str, str]) -> dict | None:
+    path = records_root / f"{tid}.json"
+    if not path.is_file():
+        return None
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not _staged_record_valid(tracks_root, tid, record, file_map):
+        return None
+    return record
+
+
+def remove_staged_track(tracks_root: Path, records_root: Path, tid: str) -> None:
+    shutil.rmtree(tracks_root / tid, ignore_errors=True)
+    (records_root / f"{tid}.json").unlink(missing_ok=True)
+
+
+def publish_alignment_batch(
+    pending: dict[str, dict],
+    rows: dict[str, dict],
+    derived_root: str,
+    tracks_root: Path,
+    file_map: dict[str, str],
+) -> float:
+    """Upload all staged alignment outputs in one bulk copy and verify them."""
+    if not pending:
+        return 0.0
+    t0 = time.monotonic()
+    base = derived_path(derived_root, "a1").rstrip("/")
+    if is_gcs(derived_root):
+        layout_ok = all(
+            ((rows[tid].get("artifacts") or {}).get(key) or {}).get("uri")
+            == f"{base}/{tid}/{final_name}"
+            for tid in pending
+            for key, final_name in file_map.items()
+        )
+        if layout_ok:
+            run_cmd([
+                "gcloud", "storage", "rsync", "--recursive",
+                str(tracks_root), base,
+            ])
+            objects = gcs_list_objects(base + "/")
+            for tid in pending:
+                for key, final_name in file_map.items():
+                    uri = rows[tid]["artifacts"][key]["uri"]
+                    local = tracks_root / tid / final_name
+                    info = objects.get(uri)
+                    if info is None:
+                        raise RuntimeError(
+                            f"upload verify failed: missing {uri}"
+                        )
+                    size = local.stat().st_size
+                    if info["size"] != size:
+                        raise RuntimeError(
+                            f"upload verify failed for {uri}: size "
+                            f"{info['size']} != {size}"
+                        )
+                    if info.get("md5"):
+                        if info["md5"] != md5_b64_file(local):
+                            raise RuntimeError(
+                                f"upload verify failed for {uri}: md5 mismatch"
+                            )
+                    elif sha256_bytes(gcs_read_bytes(uri)) != sha256_file(local):
+                        raise RuntimeError(
+                            f"upload verify failed for {uri}: sha256 mismatch"
+                        )
+        else:
+            for tid in pending:
+                for key, final_name in file_map.items():
+                    publish_file_verified(
+                        tracks_root / tid / final_name,
+                        rows[tid]["artifacts"][key]["uri"],
+                    )
+    else:
+        for tid in pending:
+            for key, final_name in file_map.items():
+                publish_file_verified(
+                    tracks_root / tid / final_name,
+                    rows[tid]["artifacts"][key]["uri"],
+                )
+    return round(time.monotonic() - t0, 3)
+
+
 def run_alignment_queue(
     derived_root: str = DEFAULT_DERIVED_ROOT,
     *,
@@ -1611,8 +1768,9 @@ def run_alignment_queue(
     model: str | None = None,
     lock_path: Path | None = None,
     repo_root: Path | None = None,
+    stem_cache_dir: Path | None = None,
 ) -> dict:
-    """Process the resumable alignment queue from verified vocal stems."""
+    """Align tracks locally, then upload all new outputs in one bulk pass."""
     device = device or _default_device()
     work_dir = Path(work_dir)
     rows = load_stage_manifest(derived_root, "a1", work_dir)
@@ -1638,6 +1796,7 @@ def run_alignment_queue(
     deadline = started + max_minutes * 60 if max_minutes else None
     done = skipped = failed = 0
     consecutive_failures = 0
+    dirty = bool(recon["reset_running"] or recon["marked_stale"])
     stopped = None
     log_entries = []
     file_map = {
@@ -1645,6 +1804,50 @@ def run_alignment_queue(
         "srt": "song.srt",
         "vtt": "song.vtt",
     }
+    model_name = model or default_model_for_repo(
+        Path(repo_root) if repo_root
+        else Path(__file__).resolve().parents[1]
+    )
+    stage_root = work_dir / "a1_staged"
+    tracks_root = stage_root / "tracks"
+    records_root = stage_root / "records"
+    tracks_root.mkdir(parents=True, exist_ok=True)
+    records_root.mkdir(parents=True, exist_ok=True)
+    cache_dir = (
+        Path(stem_cache_dir) if stem_cache_dir
+        else work_dir / "stems-cache"
+    )
+
+    for row in ordered:
+        tid = row["track_id"]
+        if row.get("status") == "done" and not force:
+            remove_staged_track(tracks_root, records_root, tid)
+
+    if is_gcs(derived_root) and not dry_run:
+        needed = [
+            row["track_id"] for row in ordered
+            if row.get("status") != "done" or force
+        ]
+        missing = [
+            tid for tid in needed
+            if not (cache_dir / tid / "vocals.flac").is_file()
+        ]
+        if missing:
+            scratch = derived_path(
+                derived_root,
+                "scratch_stems_delete_after_alignment/htdemucs-v1",
+            )
+            print(
+                f"[align] prefetching {len(needed)} vocal stems in one bulk "
+                f"copy to {cache_dir}",
+                flush=True,
+            )
+            run_cmd([
+                "gcloud", "storage", "rsync", "--recursive",
+                scratch.rstrip("/") + "/", str(cache_dir),
+            ])
+
+    pending: dict[str, dict] = {}
 
     for i, row in enumerate(ordered, 1):
         tid = row["track_id"]
@@ -1668,18 +1871,44 @@ def run_alignment_queue(
             "finished_at": None,
             "error": None,
         })
-        save_stage_manifest(rows, derived_root, "a1", work_dir)
         tmp = Path(tempfile.mkdtemp(prefix=f"align-{tid[:8]}-",
                                     dir=str(_temp_root(work_dir))))
         try:
+            record = None if force else load_staged_record(
+                tracks_root, records_root, tid, file_map
+            )
+            if record is not None:
+                pending[tid] = record
+                done += 1
+                consecutive_failures = 0
+                msg = (
+                    f"[align] {i}/{len(ordered)} reuse staged {tid} "
+                    f"align={record.get('align_s')}s "
+                    f"words={(record.get('qa') or {}).get('n_words_aligned')}/"
+                    f"{(record.get('qa') or {}).get('n_words_in')} "
+                    f"repeat={(record.get('qa') or {}).get('suspected_extra_rendition')}"
+                )
+                print(msg, flush=True)
+                log_entries.append(msg)
+                continue
+
             stem_row = stems_rows.get(tid)
             if not stem_row or stem_row.get("status") != "done":
                 raise ValueError("vocal stem is not verified done in stems.jsonl")
             stem_uri = stem_row.get("artifact_uri")
             if not stem_uri:
                 raise ValueError("stems manifest row has no artifact_uri")
-            stem_path = tmp / "vocals.flac"
-            fetch_uri(stem_uri, stem_path)
+            if is_gcs(stem_uri):
+                cached = cache_dir / tid / "vocals.flac"
+                if cached.is_file():
+                    stem_path = cached
+                else:
+                    stem_path = tmp / "vocals.flac"
+                    fetch_uri(stem_uri, stem_path)
+            else:
+                stem_path = Path(stem_uri)
+                if not stem_path.is_file():
+                    raise ValueError("vocal stem file is missing")
             if stem_row.get("bytes") is not None and (
                 stem_path.stat().st_size != stem_row["bytes"]
             ):
@@ -1708,59 +1937,51 @@ def run_alignment_queue(
             if missing:
                 raise ValueError(f"aligner missing outputs: {', '.join(missing)}")
 
-            sealed_dir = tmp / "sealed"
+            staged_dir = tracks_root / tid
+            staged_dir.mkdir(parents=True, exist_ok=True)
+            art_meta = {}
             sealed: dict[str, Path] = {}
             for key, final_name in file_map.items():
                 src = Path(out_paths[key])
                 if not src.is_file() or src.stat().st_size == 0:
                     raise ValueError(f"aligner output missing/empty: {src}")
-                dst = sealed_dir / final_name
-                write_atomic_bytes(dst, src.read_bytes())
+                dst = staged_dir / final_name
+                data = src.read_bytes()
+                write_atomic_bytes(dst, data)
                 sealed[key] = dst
+                art_meta[key] = {
+                    "bytes": len(data),
+                    "sha256": sha256_bytes(data),
+                }
 
             record = json.loads(
                 sealed["words_json"].read_text(encoding="utf-8")
             )
             qa = extract_alignment_qa(record)
-
-            t1 = time.monotonic()
-            artifacts = row.get("artifacts")
-            if not isinstance(artifacts, dict):
-                raise ValueError("alignment manifest row has no artifacts map")
-            uploaded = {}
-            for key, dst in sealed.items():
-                art = artifacts.get(key)
+            for key in file_map:
+                art = (row.get("artifacts") or {}).get(key)
                 if not isinstance(art, dict) or not art.get("uri"):
                     raise ValueError(f"alignment manifest missing URI for {key}")
-                uploaded[key] = publish_file_verified(dst, art["uri"])
-            upload_s = round(time.monotonic() - t1, 3)
-
-            for key, meta in uploaded.items():
-                artifacts[key]["bytes"] = meta["bytes"]
-                artifacts[key]["sha256"] = meta["sha256"]
             now = utc_now()
-            row.update({
-                "status": "done",
-                "bytes": uploaded["words_json"]["bytes"],
-                "sha256": uploaded["words_json"]["sha256"],
-                "finished_at": now,
-                "updated_at": now,
-                "error": None,
+            rec = {
+                "track_id": tid,
                 "align_s": align_s,
-                "upload_s": upload_s,
                 "device": device,
-                "model": model or default_model_for_repo(
-                    Path(repo_root) if repo_root
-                    else Path(__file__).resolve().parents[1]
-                ),
+                "model": model_name,
+                "finished_at": now,
                 "qa": qa,
-            })
-            save_stage_manifest(rows, derived_root, "a1", work_dir)
+                "artifacts": art_meta,
+            }
+            write_atomic_text(
+                records_root / f"{tid}.json",
+                json.dumps(rec, ensure_ascii=False, sort_keys=True),
+            )
+            pending[tid] = rec
             done += 1
             consecutive_failures = 0
             msg = (
-                f"[align] {i}/{len(ordered)} done {tid} "
-                f"align={align_s}s upload={upload_s}s "
+                f"[align] {i}/{len(ordered)} staged {tid} "
+                f"align={align_s}s "
                 f"words={qa.get('n_words_aligned')}/{qa.get('n_words_in')} "
                 f"repeat={qa.get('suspected_extra_rendition')}"
             )
@@ -1781,20 +2002,14 @@ def run_alignment_queue(
                     if isinstance(art, dict):
                         art["bytes"] = None
                         art["sha256"] = None
-            try:
-                save_stage_manifest(rows, derived_root, "a1", work_dir)
-            except Exception as save_exc:  # noqa: BLE001
-                print(f"[fatal] cannot save a1 manifest: {save_exc}",
-                      file=sys.stderr)
-                return {
-                    "stage": "align", "exit_code": 2,
-                    "error": f"manifest save failed: {save_exc}",
-                }
+            dirty = True
             failed += 1
             consecutive_failures += 1
             print(f"[align] {i}/{len(ordered)} FAILED {tid}: {exc}",
                   file=sys.stderr, flush=True)
             log_entries.append(f"FAILED {tid}: {exc}")
+            remove_staged_track(tracks_root, records_root, tid)
+            pending.pop(tid, None)
             if max_failures and consecutive_failures >= max_failures:
                 stopped = "max_failures"
                 print(f"[align] {consecutive_failures} consecutive failures; "
@@ -1802,6 +2017,64 @@ def run_alignment_queue(
                 break
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    batch_upload_s = 0.0
+    if pending:
+        try:
+            batch_upload_s = publish_alignment_batch(
+                pending, rows, derived_root, tracks_root, file_map
+            )
+            share = round(batch_upload_s / len(pending), 3)
+            now = utc_now()
+            for tid, rec in pending.items():
+                row = rows[tid]
+                artifacts = row["artifacts"]
+                for key, final_name in file_map.items():
+                    local = tracks_root / tid / final_name
+                    artifacts[key]["bytes"] = local.stat().st_size
+                    artifacts[key]["sha256"] = sha256_file(local)
+                row.update({
+                    "status": "done",
+                    "bytes": artifacts["words_json"]["bytes"],
+                    "sha256": artifacts["words_json"]["sha256"],
+                    "finished_at": rec.get("finished_at") or now,
+                    "updated_at": now,
+                    "error": None,
+                    "align_s": rec.get("align_s"),
+                    "upload_s": share,
+                    "device": rec.get("device"),
+                    "model": rec.get("model"),
+                    "qa": rec.get("qa"),
+                })
+                dirty = True
+            print(
+                f"[align] bulk uploaded {len(pending)} tracks in "
+                f"{batch_upload_s}s",
+                flush=True,
+            )
+            log_entries.append(
+                f"bulk upload {len(pending)} tracks {batch_upload_s}s"
+            )
+        except Exception as exc:  # noqa: BLE001
+            print(f"[fatal] alignment upload failed: {exc}",
+                  file=sys.stderr, flush=True)
+            return {
+                "stage": "align", "exit_code": 2,
+                "error": f"alignment upload failed: {exc}",
+            }
+
+    if dirty:
+        try:
+            save_stage_manifest(rows, derived_root, "a1", work_dir)
+        except Exception as save_exc:  # noqa: BLE001
+            print(f"[fatal] cannot save a1 manifest: {save_exc}",
+                  file=sys.stderr)
+            return {
+                "stage": "align", "exit_code": 2,
+                "error": f"manifest save failed: {save_exc}",
+            }
+        for tid in pending:
+            remove_staged_track(tracks_root, records_root, tid)
 
     elapsed = round(time.monotonic() - started, 3)
     exit_code = 2 if stopped == "max_failures" else (1 if failed else 0)
@@ -1811,6 +2084,8 @@ def run_alignment_queue(
         "done": done,
         "skipped": skipped,
         "failed": failed,
+        "uploaded": len(pending),
+        "batch_upload_s": batch_upload_s,
         "reconciled": recon,
         "elapsed_s": elapsed,
         "stopped": stopped,
