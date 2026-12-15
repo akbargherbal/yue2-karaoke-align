@@ -1,6 +1,6 @@
 # A1 expander — design draft (not implemented)
 
-**Status:** draft for review, 2026-10-28. Nothing here is code yet.
+**Status:** **proposed** · last reviewed 2026-11-18 · not implemented.
 **Scope:** the `needs_expansion` queue only. The 13 accepted tracks are done.
 
 > **Update (2026-11-18):** the no-gap failure mode is now measured by

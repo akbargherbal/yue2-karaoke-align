@@ -1,5 +1,8 @@
 # A1 cohorts — what to do with the rest
 
+> **Archived 2026-12-15.** Frozen snapshot of 2026-10-28. Do not update.
+> The source of truth is `index/lyrics/readiness.csv`; current work is in [PROGRESS.md](../../../PROGRESS.md).
+
 **Updated:** 2026-10-28. Source of truth: `index/lyrics/coverage.csv` (236 rows)
 and `index/lyrics/readiness.csv` (174 matched rows).
 

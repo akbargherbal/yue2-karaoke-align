@@ -47,7 +47,7 @@ The folder is split by what a document is *for*, not by date.
 
 | Path | Status | What it answers |
 |---|---|---|
-| [FEASIBILITY.md](reference/FEASIBILITY.md) | current | can the feature be done, and which route is cheaper? |
+| [FEASIBILITY.md](reference/FEASIBILITY.md) | current; Route A result added 2026-12-15 | can the feature be done, and which route is cheaper? |
 | [ROUTE-A.md](reference/ROUTE-A.md) | current | why forced alignment works here, and what it risked |
 | [PARENT-CONTEXT.md](reference/PARENT-CONTEXT.md) | current | scope boundary with the sibling training repo |
 | [STEM-CACHE.md](reference/STEM-CACHE.md) | accepted contract (2026-10-28) | two-stem cache layout, keys, manifest, writes |

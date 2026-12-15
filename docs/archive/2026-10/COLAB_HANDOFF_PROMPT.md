@@ -1,5 +1,8 @@
 # COLAB_HANDOFF_PROMPT.md
 
+> **Archived 2026-12-15.** Frozen one-time handoff prompt. Do not update.
+> Current method: [BENCH-PLAN.md](../../plans/BENCH-PLAN.md).
+
 Copy the block below into the agent session on Colab. It is self-contained: the
 Colab session has no memory of the local one.
 

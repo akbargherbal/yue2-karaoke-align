@@ -1,5 +1,8 @@
 # COLAB_DUEL_PROMPT.md
 
+> **Archived 2026-12-15.** Frozen one-time handoff prompt. Do not update.
+> Result: [BENCH-FINDINGS.md](../../../results/BENCH-FINDINGS.md).
+
 Copy the block below into the **active Colab agent session**. It is
 self-contained — that session has no memory of the local one.
 

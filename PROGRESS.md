@@ -3,8 +3,8 @@
 **Updated:** 2026-12-15
 **Branch:** `chore/repo-housekeeping`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
-**Last item:** 3 — refresh the root README and roadmap
-**Next item:** 4 — freeze archived snapshots and fix stale status lines
+**Last item:** 4 — freeze archived snapshots and fix stale status lines
+**Next item:** 5 — add the docs check, test, changelog and PR checklist
 **Test:** `python3 -m unittest discover -s tests` — 24 passed; local Markdown links — 0 broken
 **Open decision:** none
 
@@ -44,3 +44,10 @@ Continue at **Next item**. Do not redo finished items.
   PLAN.md with a current-state table and explicit phase statuses; Track A is
   marked shipping, Track B not started. Replaced the stale 2026-10-21 status
   blocks instead of adding a second version. Tests: 24 passed; links: 0 broken.
+- **2026-12-15 — item 4.** Added freeze banners to the seven archived snapshots.
+  Added the standard status line to A0, A1, BENCH-PLAN, FEASIBILITY and
+  PARENT-CONTEXT. Fixed the REVIEW-APP contradiction (it said "plan, nothing
+  built" beside an implemented status), the FEASIBILITY verdict (it still called
+  Route A unproven), and the PARENT-CONTEXT environment claim (it assumed a box
+  with no `/content`). Added a cold-rebuild section to A1-RUNBOOK. Tests: 24
+  passed; links: 0 broken.

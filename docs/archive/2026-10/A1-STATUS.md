@@ -1,5 +1,8 @@
 # A1 status — resume point
 
+> **Archived 2026-12-15.** Frozen snapshot of 2026-10-28. Do not update.
+> Superseded by [PROGRESS.md](../../../PROGRESS.md).
+
 **Updated:** 2026-10-28 ~21:55 UTC on a Colab T4 (ephemeral disk).
 This file is the checkpoint. Update it and push it at the end of every step; a
 recycled runtime then costs ~4 minutes of rebuild, not the work.

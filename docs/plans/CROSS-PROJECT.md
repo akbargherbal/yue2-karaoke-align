@@ -1,8 +1,9 @@
 # CROSS-PROJECT.md — timed lyric transcripts across three repos
 
-Status: **planning note, 2026-10-28.** This document contains no new accuracy
-claims. Numbers marked *measured* were observed in the clones on 2026-10-28 and
-are reproducible from the stated inputs; everything else is a plan.
+Status: **proposed** · planning note, last reviewed 2026-12-15 · not started.
+This document contains no new accuracy claims. Numbers marked *measured* were
+observed in the clones on 2026-10-28 and are reproducible from the stated
+inputs; everything else is a plan.
 
 Related repos (read-only for this project):
 

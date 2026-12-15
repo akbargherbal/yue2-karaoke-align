@@ -1,5 +1,7 @@
 # A1-RUNBOOK.md — batch alignment to karaoke assets
 
+Status: **active** · last reviewed 2026-12-15
+
 A1 is the hardened version of the A0 trial: **one command** turns a directory of
 rendered songs into word timings, subtitles, and a playable karaoke page.
 
@@ -233,6 +235,27 @@ for a stretched final word.
 Cost on CPU: roughly 3 minutes for a 5-minute song (Demucs dominates). The vocal
 stem is cached under `work/stems/`, so a re-run without `--force` is about a
 minute.
+
+## Cold rebuild on a fresh box
+
+The only durable local cache is the separated vocal stem. On a fresh machine:
+
+```bash
+git clone https://github.com/akbargherbal/yue2-karaoke-align
+cd yue2-karaoke-align
+scripts/setup.sh --doctor          # builds .venv and checks the install
+nvidia-smi                         # only if you intend to use a GPU
+python scripts/a1_align_run.py --run-dir path/to/out/<run>
+```
+
+The aligner (~1.2 GB) and Demucs weights download once into the Hugging Face
+cache. `work/` is ignored scratch. Re-running a batch skips separation when the
+vocal stem is already cached. For a long batch, run it detached and wait for an
+`EXIT=` line in the log; a closed browser tab does not kill it.
+
+The old one-off recipe for the 10-track `ready` batch is archived at
+[`docs/archive/2026-10/A1-READY-RUN.md`](../archive/2026-10/A1-READY-RUN.md).
+It is a run log, not current instructions.
 
 ## Validation runs (2026-10-21)
 

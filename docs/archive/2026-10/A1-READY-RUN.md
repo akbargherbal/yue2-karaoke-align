@@ -1,5 +1,8 @@
 # A1-READY-RUN.md — align the `ready` set from the stem cache
 
+> **Archived 2026-12-15.** Frozen snapshot of 2026-10-28. Do not update.
+> Kept as the detailed run log. Current procedure: [A1-RUNBOOK.md](../../runbooks/A1-RUNBOOK.md).
+
 Status: **staging done, alignment moving to GPU, 2026-10-28.** Ten tracks are
 `ready` (sheet complete enough to align as written). This is the first batch
 that turns the cache into SRT files without touching Demucs.

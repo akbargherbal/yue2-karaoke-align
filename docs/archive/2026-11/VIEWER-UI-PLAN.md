@@ -1,5 +1,8 @@
 # VIEWER-UI-PLAN.md — redesign the score + karaoke viewer
 
+> **Archived 2026-12-15.** Frozen shipped design record of 2026-11-27. Do not update.
+> Current reference: [SCORE-PLAYER.md](../../reference/SCORE-PLAYER.md).
+
 Status: **shipped, 2026-11-27.** Implemented after loading the
 `frontend-design` and `ux-designer` skills; verified in headless Chromium at
 all four target viewports against the real four-take run. The rest of this file

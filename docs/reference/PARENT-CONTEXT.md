@@ -1,5 +1,7 @@
 # PARENT-CONTEXT.md — relationship to the sibling project
 
+Status: **reference** · last reviewed 2026-12-15
+
 This repo is a **standalone sibling** of
 [`maqamrock-yue2-lora-finetuning`](../../../maqamrock-yue2-lora-finetuning) (the YuE2
 LoRA training + inference project). It exists so the karaoke investigation
@@ -24,9 +26,10 @@ it is out of scope here by construction.
 
 ## Environment
 
-- **Local box** unless stated otherwise: no `/content`, so the sibling's
-  Colab-only surfaces (GCS, `nvidia-smi`-gated scripts, `vm-continuity`) do not
-  apply. Follow the sibling's `AGENTS.md` §2 for that distinction.
+- **Local CPU box or a Colab GPU box.** Paths under `/content` exist on Colab,
+  not on every local machine; do not bake them into a script. The sibling's
+  Colab-only surfaces (GCS, `nvidia-smi`-gated scripts, `vm-continuity`) apply
+  only there. Follow the sibling's `AGENTS.md` §2 for that distinction.
 - GPU phases run on the same shared/rented GPU the sibling uses: run
   `nvidia-smi` first, never overlap with a training run, use a separate session
   (sibling `AGENTS.md` §8).

@@ -1,13 +1,15 @@
 # A0-RUNBOOK.md — the one-track trial that decides Track A
 
+Status: **complete** · 2026-10-21
+
 A0 answers one question: **can a *forced* aligner turn a rendered song + its
 known diacritized lyrics into usable word timings?**
 
 It is cheap (CPU, no GPU contention), and it produces the reference alignment
 that Track B needs for validation regardless of which route wins.
 
-> **Status (2026-10-21): A0 is complete.** A0a passed on the Suno proxy; A0b was
-> satisfied at scale by the B2 benchmark (6 models × 8 real YuE2 renders, see
+> **Result.** A0a passed on the Suno proxy; A0b was satisfied at scale by the B2
+> benchmark (6 models × 8 real YuE2 renders, see
 > [BENCH-FINDINGS.md](../../results/BENCH-FINDINGS.md)). This document is kept as
 > the one-track protocol and the explanation of the screen. For batch output use
 > [A1-RUNBOOK.md](A1-RUNBOOK.md).
