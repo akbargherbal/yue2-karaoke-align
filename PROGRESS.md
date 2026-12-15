@@ -4,10 +4,10 @@
 **Branch:** `main`
 **Baseline tag:** `pre-housekeeping-2026-12-15` (`088d483`)
 **Release tag:** `v0.2.0`
-**Last item:** 7 — a plain route to start a new idea, and a cost table for a small box
-**Next item:** Track B Phase 0 — the tokenizer reality check (CPU, ~30 min), or whichever prototype you start next
-**Test:** `make check` — 32 passed; docs check — 194 local links, 0 problems
-**Open decision:** project direction after housekeeping. `PLAN.md` recommends Phase 0; the alternative is Track A gold anchors.
+**Last item:** plan — Five Stars dataset enrichment (assets, symbolic timing, optional A1 alignment)
+**Next item:** wait for the plan to be approved, then start workstream 1: fetch and verify Five Stars assets
+**Test:** `make check` — 32 passed; docs check — 196 local links, 0 problems
+**Open decision:** approve the Five Stars enrichment plan and its CPU time box.
 
 Plan (complete, archived): [`docs/archive/2026-12/2026-12-15-repo-housekeeping.md`](docs/archive/2026-12/2026-12-15-repo-housekeeping.md)
 
@@ -73,3 +73,10 @@ Continue at **Next item**. Do not redo finished items.
   new" and a table of what a small box can actually run. `check_docs.py` also
   scans the prototypes index. Tests: 32 passed; docs check: 194 links, 0
   problems.
+- **2026-12-15 — plan.** Added
+  [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md):
+  a proposed plan to add Five Stars audio, SheetSage2 timing sidecars, and
+  optional A1 word timings to `/content/177_abc_lyrics_dataset.pkl`, with a
+  one-track CPU pilot gate before any full batch. Listed the missing files and
+  the GCS locations; noted that `ABC_SCORE` already matches GCS byte-for-byte.
+  Tests: 32 passed; docs check: 196 links, 0 problems.
