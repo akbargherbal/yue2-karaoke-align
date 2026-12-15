@@ -154,4 +154,29 @@ Checkpoint: `enrich-separation-done`.
   also checked remote size/MD5 before the row was marked done.
 - All stems use `htdemucs` on `cuda`.
 
-Next: workstream 6, align all 177 tracks from the saved vocal stems.
+## Workstream 6 — align all 177 tracks (2026-12-15)
+
+Checkpoint: `enrich-alignment-done`.
+
+- Prefetched all 177 vocal stems with one recursive GCS copy, then aligned on
+  the T4 from 2026-12-15T16:42:52Z to about 17:55Z. Results: **177/177 done,
+  0 failed**; `a1.jsonl` has no pending, running or failed rows.
+- Alignment time: 4,003.7 s total, mean 22.62 s, range 17.03–32.96 s per track
+  including the per-track aligner process and model load. No `gcloud` call ran
+  between tracks ([decision 0005](../docs/decisions/0005-bulk-gcs-io-per-batch.md)).
+- Upload: the four earlier tracks already had their files on GCS. The other
+  173 tracks were uploaded with **one** recursive copy and checked with **one**
+  recursive listing: 71.976 s for 519 files (0.416 s per track amortized).
+  All 531 A1 objects exist and match their manifest sizes; the manifest was
+  saved once, after verification.
+- QA: 24,292 words aligned out of 24,292 (100%); per-track coverage 0.907 min,
+  0.974 mean; monotone starts everywhere; 0 overlaps; 0 zero-length words.
+  Two tracks tripped the repeat gate (`454a9971-…`: 5 suspected extra
+  renditions; `5c95182f-…`: 4) and keep their rows `done` with that QA flag.
+  Every track has one or more gap warnings, as expected for sung sections.
+- A 10-track sample (`/content/sample_177_abc_lyrics_dataset_enriched.pkl`,
+  protocol 4) was written for downstream review; it is generated output and is
+  not committed.
+
+Next: workstream 7, final export, QA, viewer smoke test and scratch-stem
+cleanup.

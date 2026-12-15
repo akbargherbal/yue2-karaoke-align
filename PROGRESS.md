@@ -4,9 +4,9 @@
 **Branch:** `feat/five-stars-enrichment`
 **Baseline tag:** `pre-five-stars-enrichment-2026-12-15` (`f37d67d`)
 **Release tag:** `v0.3.0` (after merge to `main`)
-**Last item:** workstream 5 — all 177 vocal stems separated, uploaded and verified against `stems.jsonl` (checkpoint `enrich-separation-done`)
-**Next item:** workstream 6 — align all 177 tracks from the saved vocal stems (in progress: local staging, bulk stem fetch and bulk output upload per decision 0005)
-**Test:** `make check` — 50 passed; docs check — 202 local links, 0 problems
+**Last item:** workstream 6 — all 177 tracks aligned; outputs bulk uploaded and verified against `a1.jsonl` (checkpoint `enrich-alignment-done`)
+**Next item:** workstream 7 — merge A1 outputs into the enriched pickle, run export QA and viewer smoke test, then delete the scratch stems prefix
+**Test:** `make check` — 50 passed; docs check — 204 local links, 0 problems
 **Open decision:** none.
 
 Plan (active): [`docs/plans/2026-12-15-five-stars-enrichment.md`](docs/plans/2026-12-15-five-stars-enrichment.md)
@@ -138,3 +138,12 @@ the `derived/` manifests and local PID/log/exit files, then continue at
   177/177 GCS objects present with matching sizes (0 missing, 0 mismatch).
   Updated report; tagged `enrich-separation-done`. Tests: 47 passed; docs
   check: 201 links, 0 problems.
+- **2026-12-15 — workstream 6.** Aligned all 177 tracks on the T4 using local
+  staging and bulk GCS I/O (decision 0005). Alignment 4,003.7 s total, mean
+  22.62 s per track; 173 new tracks uploaded in one 71.976 s bulk pass, with one
+  recursive listing verifying all 531 objects and one manifest save. 177/177
+  done, 0 failed; 24,292/24,292 words aligned, mean coverage 0.974, 0 overlaps,
+  0 zero-length words, 2 tracks flagged by the repeat gate. Wrote a 10-track
+  protocol-4 sample at `/content/sample_177_abc_lyrics_dataset_enriched.pkl`.
+  Updated report; tagged `enrich-alignment-done`. Tests: 50 passed; docs
+  check: 204 links, 0 problems.
